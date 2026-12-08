@@ -1,0 +1,229 @@
+use lr2027Spring
+/*
+declare @usrid int=(select usrid from usr where id=@id)
+*/
+go
+drop table if exists usr
+go
+create table usr
+(usrid int identity(100,1) primary key 
+,id uniqueidentifier default newid()
+,usrname nvarchar(max)
+,firstname nvarchar(max)
+,email varchar(255)
+,fontfamily varchar(255)
+,fontSize int
+,[password] varchar(20)
+)
+go
+insert into usr(usrname,email,id,[password]) values('Senn, Professor','sennp@lr.edu','04DE2818-108C-4C21-B9AE-039B6D87708F','xpzc')
+insert into usr(usrname,email) values('Anderson, Mackenna Grace','Mackenna.Anderson@my.lr.edu')
+insert into usr(usrname,email) values('Anderson, Steven Nickalai','Steven.Anderson@my.lr.edu')
+insert into usr(usrname,email) values('Baker, Brookelyn Alycen','Brookelyn.Baker@my.lr.edu')
+insert into usr(usrname,email) values('Beaver, Joshua Cole','Joshua.Beaver@my.lr.edu')
+insert into usr(usrname,email) values('Bolick, Colin Laine','Colin.Bolick@my.lr.edu')
+insert into usr(usrname,email) values('Booth, Justin Tyler','Justin.Booth@my.lr.edu')
+insert into usr(usrname,email) values('Boris, Sylas Myles','Sylas.Boris@my.lr.edu')
+insert into usr(usrname,email) values('Bryant, Gabrielle Rose','Gabby.Bryant@my.lr.edu')
+insert into usr(usrname,email) values('Collins, Alexia Nevaeh','Alexia.Collins@my.lr.edu')
+insert into usr(usrname,email) values('Collins, Jordan Dewayne','Jordan.Collins@my.lr.edu')
+insert into usr(usrname,email) values('Cook, Hope Mackenzie','Hope.Cook@my.lr.edu')
+insert into usr(usrname,email) values('Crisp, Lanie Juanita','Lanie.Crisp@my.lr.edu')
+insert into usr(usrname,email) values('Ford, Sarah J','Sarah.Ford@my.lr.edu')
+insert into usr(usrname,email) values('Frazier, Alyssa Nala','Alyssa.Frazier@my.lr.edu')
+insert into usr(usrname,email) values('Gonzalez, Brianna Gabriella','Brianna.Gonzalez@my.lr.edu')
+insert into usr(usrname,email) values('Kirby, Avery Ellen','Avery.Kirby@my.lr.edu')
+insert into usr(usrname,email) values('Lane, Sophia Katherine','Sophia.Lane@my.lr.edu')
+insert into usr(usrname,email) values('Leary, Emma Ann','Emma.Leary@my.lr.edu')
+insert into usr(usrname,email) values('Little, Montrell Tremaine','Montrell.Little@my.lr.edu')
+insert into usr(usrname,email) values('Lukomski, Ethan Gage','Ethan.Lukomski@my.lr.edu')
+insert into usr(usrname,email) values('Quiroga, Mariana','Mariana.Quiroga@my.lr.edu')
+insert into usr(usrname,email) values('Sykes, Abigail Rose','Abigail.Sykes2@my.lr.edu')
+insert into usr(usrname,email) values('Triplett, Sara Jade','Sara.Triplett@my.lr.edu')
+insert into usr(usrname,email) values('White, Jaheem Rashad','Jaheem.White@my.lr.edu')
+go
+drop table if exists act
+go
+create table act
+(actid int identity(100000,1) primary key
+,act_grp int
+,act_cat int
+,actname nvarchar(max)
+,actlink varchar(255)
+,actsort int
+,isVisible int default 1
+)
+go
+set identity_insert act on
+insert into act(actid,actname,actlink,actsort) values(367,'Spice Jungle','Spice/Jungle.cfm',10000)
+set identity_insert act off
+go
+drop table if exists q
+go
+create table q
+(qid int identity(10000,1) primary key
+,q_act int
+,qname nvarchar(max)
+)
+go
+set identity_insert q on
+insert into q(qid,q_act,qname)
+select qid,q_act,qname
+from LR2026Fall2..q
+where q_act=367
+set identity_insert q off
+go
+drop table if exists ans
+go
+create table ans
+(ansid int identity(1000,1) primary key
+,ans_q int
+,ansname nvarchar(max)
+,ansdesc nvarchar(max)
+) 
+go
+insert into ans(ans_q,ansname,ansdesc)
+select ans_q,ansname,ansdesc
+from LR2026Fall2..ans
+join LR2026Fall2..q on ans_q=qid
+where q_act=367
+go
+drop table if exists grade
+go
+create table grade
+(gradeid int identity(1000000,1) primary key
+,grade_usr int
+,grade_act int
+,earned int
+)
+go
+drop table if exists grp
+go
+create table grp
+(grpid int identity primary key 
+,grpname nvarchar(max)
+)
+go
+drop table if exists cat
+go
+create table cat
+(catid int identity primary key
+,cat_grp int
+,catname nvarchar(max)
+)
+go
+drop table if exists poll
+go
+create table poll
+(pollid int identity primary key
+,poll_grade int
+,poll_q int
+)
+go
+--create schema usr authorization dbo
+--create schema act authorization dbo
+--create schema q authorization dbo
+--create schema ans authorization dbo
+--create schema cat authorization dbo
+--create schema grp authorization dbo
+--create schema grade authorization dbo
+--create schema poll authorization dbo
+--create schema guess authorization dbo
+create or alter proc usr.where_usr
+(@usrid int
+) as
+select * from usr
+where usrid=@usrid
+go
+create or alter proc usr.where_id
+(@id uniqueidentifier
+) as
+declare @usrid int=(select usrid from usr where id=@id)
+exec usr.where_usr @usrid
+go
+create or alter proc usr.where_password
+(@password varchar(20)
+) as
+declare @usrid int=(select usrid from usr where password=@password)
+exec usr.where_usr @usrid
+go
+create or alter proc act.where_act
+(@actid int
+) as
+select actid,actname,actlink
+	,grpname
+	,catname
+from act
+left join grp on act_grp=grpid
+left join cat on act_cat=catid
+where actid=@actid
+go
+create or alter proc grade.where_act
+(@id uniqueidentifier
+,@actid int
+) as
+declare @usrid int=(select usrid from usr where id=@id)
+select earned
+from grade
+where grade_usr=@usrid
+and grade_act=@actid
+go
+create or alter proc act.where_usr
+(@id uniqueidentifier
+) as
+declare @usrid int=(select usrid from usr where id=@id)
+select actid,actname,actlink,actsort,isVisible
+	,grpname
+	,catname
+	,earned
+from act
+left join grade on grade_usr=@usrid and grade_act=actid
+left join grp on act_grp=grpid
+left join cat on act_cat=catid
+order by actsort,actid
+go
+create or alter proc q.where_act
+(@actid int
+) as
+select qid,qname
+from q 
+where q_act=@actid
+go
+create or alter proc ans.where_q
+(@qid int
+) as
+select ansid,ansname,ansdesc
+from ans
+where ans_q=@qid
+go
+create or alter proc poll.merge_q_all -- All questions must be answered
+(@id uniqueidentifier
+,@qid int
+) as
+declare @usrid int=(select usrid from usr where id=@id)
+declare @actid int=(select q_act from q where qid=@qid)
+declare @gradeid int=(select gradeid from grade where grade_usr=@usrid and grade_act=@actid)
+if @gradeid is null begin
+	insert into grade(grade_usr,grade_act) values(@usrid,@actid)
+	select @gradeid=scope_identity()
+end
+declare @pollid int=(select pollid from poll where poll_grade=@gradeid and poll_q=@qid)
+if @pollid is null begin
+	insert into poll(poll_grade,poll_q) values(@gradeid,@qid)
+	select @pollid=scope_identity()
+end
+declare @possible int=(select count(*) from q where q_act=@actid)
+declare @polled int=(select count(*) from poll where poll_grade=@gradeid)
+declare @earned int = 100.0 * @polled/ @possible
+update grade set
+ earned=@earned
+where gradeid=@gradeid
+select @earned as earned
+go
+/*
+select * from act
+select * from q
+select * from ans
+*/
+
+select * from usr
