@@ -1,0 +1,14 @@
+.ships-map-layout {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	min-height: calc(100vh - 8rem);
+}
+
+#map {
+	flex: 1 1 auto;
+	min-height: 28rem;
+	width: 100%;
+	border: 1px solid rgba(0, 0, 0, 0.125);
+	border-radius: 0.25rem;
+}

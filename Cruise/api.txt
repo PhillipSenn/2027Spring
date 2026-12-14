@@ -1,0 +1,3 @@
+ci_live_HHveJQKBniOBJnEJHUPwYPKqGIpZPBZ9
+curl -H "Authorization: Bearer ci_live_HHveJQKBniOBJnEJHUPwYPKqGIpZPBZ9" \
+  https://cruise-itinerary.com/v1/ships?per_page=2

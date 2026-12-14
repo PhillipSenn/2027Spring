@@ -12,7 +12,6 @@ param request.header = {};
 param request.header.css = true;
 
 param request.progress.bar = true;
-param request.progress.color = 'bg-primary';
 param request.progress.anim = false;
 param request.progress.width = 0;
 
@@ -85,7 +84,7 @@ writeoutput('<body class="' & request.body & '">')
 <cfif request.navbar>
 <div class="#request.container# #request.top#">
 	<nav class="navbar navbar-expand bg-body py-0" data-bs-theme="dark">
-		<a class="ms-5 me-0 navbar-brand" href="#request.home#<cfif structKeyExists(request,'usr')>?id=#request.usr.id#</cfif>" aria-label="Home">
+		<a class="ms-5 me-0 navbar-brand" href="#request.home#?id=#request.usr.id#" aria-label="Home">
 			CSC175
 		</a>
 		<form class="d-flex flex-grow-1 align-items-center">
@@ -93,17 +92,17 @@ writeoutput('<body class="' & request.body & '">')
 				<cfif form.actid>
 					<cfif len(act.grpname)>
 						<li class="nav-item">
-							<a class="nav-link" href="#request.home#grp/?actid=#act.actid#">#act.grpname#</a>
+							<a class="nav-link" href="#request.home#grp/?id=#request.usr.id#&actid=#act.actid#">#act.grpname#</a>
 						</li>
 					</cfif>
 					<cfif !findNoCase('/grp',request.dir) and !findNoCase('/cat',request.dir)>
 						<li class="nav-item">
-							<a class="nav-link" href="#cgi.script_name#?actid=#form.actid#">#act.actname#</a>
+							<a class="nav-link" href="#cgi.script_name#?id=#request.usr.id#&actid=#form.actid#">#act.actname#</a>
 						</li>
 					</cfif>
 					<cfif !findNoCase('/grp',request.dir) and len(act.catname)>
 						<li class="nav-item">
-							<a class="nav-link" href="#request.home#cat?actid=#form.actid#">#act.catname#</a>
+							<a class="nav-link" href="#request.home#cat?id=#request.usr.id#&actid=#form.actid#">#act.catname#</a>
 						</li>
 					</cfif>
 				</cfif>
@@ -131,8 +130,10 @@ writeoutput('<body class="' & request.body & '">')
 		</form>
 	</nav>
 	<cfif isDefined('grade')>
-		<cfif grade.earned ge 100>
-			<cfset request.progress.color = "bg-success progress-bar-striped progress-bar-animated fw-bold">
+		<cfif grade.earned lt 100>
+			<cfset request.progress.color = "bg-primary">
+		<cfelse>
+			<cfset request.progress.color = "bg-success">
 		</cfif>
 		<cfif request.progress.bar>
 			<row>

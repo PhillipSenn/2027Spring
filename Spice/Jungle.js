@@ -85,7 +85,11 @@ function initMap() {
 function feature_style(feature) {
 	var name = feature.getProperty('name')
 	if (name && selectedCountries[name]) {
-		return selectedStyle()
+		var style = selectedStyle()
+		if (selectedCountries[name].sitename) {
+			style.cursor = 'pointer'
+		}
+		return style
 	}
 	return defaultStyle()
 }
@@ -101,12 +105,24 @@ function geojson_done(geojson) {
 	var features = map.data.addGeoJson(geojson)
 	$.each(features, each_feature)
 
-	$('input[name=qid]').on('change', spice_change)
+	map.data.addListener('click', country_click)
 
-	var first = $('input[name=qid]').first()
+	$('input[name=spiceid]').on('change', spice_change)
+
+	var first = $('input[name=spiceid]').first()
 	if (first.length) {
 		first.prop('checked', true).trigger('change')
 	}
+}
+
+function country_click(event) {
+	var name = event.feature.getProperty('name')
+	var item = name && selectedCountries[name]
+	var url = item && String(item.sitename || '').trim()
+	if (!url) {
+		return
+	}
+	window.open(url, '_blank', 'noopener,noreferrer')
 }
 
 function each_feature(index, feature) {
@@ -118,20 +134,24 @@ function each_feature(index, feature) {
 }
 
 function spice_change() {
-	var qid = String($(this).val() || '').trim()
-	if (!qid) {
+	var spiceid = String($(this).val() || '').trim()
+	if (!spiceid) {
 		return
 	}
-	loadSpiceCountries(qid)
-	merge_q_all(qid)
+	$(this).closest('label')
+		.removeClass('btn-outline')
+		.addClass('btn-subtle')
+	loadSpiceCountries(spiceid)
+	merge_spice(spiceid)
 }
 
-function merge_q_all(qid) {
-	var url = 'Poll/merge_q_all.cfm'
+function merge_spice(spiceid) {
+	var url = 'Poll/merge_spice.cfm'
 	var form = {}
 	form.body = new URLSearchParams()
 	form.body.set('id', app.id)
-	form.body.set('qid', qid)
+	form.body.set('actid', app.actid)
+	form.body.set('spiceid', spiceid)
 	fetch(url, form)
 		.then(text_done)
 		.then(show_earned)
@@ -152,9 +172,9 @@ function show_earned(response) {
 	}
 }
 
-function loadSpiceCountries(qid) {
+function loadSpiceCountries(spiceid) {
 	var seq = ++requestSeq
-	$.getJSON('ans.cfm', { qid: qid })
+	$.getJSON('ans.cfm', { spiceid: spiceid })
 		.done(ans_done)
 		.fail(ans_fail)
 
@@ -179,28 +199,25 @@ function loadSpiceCountries(qid) {
 function highlightCountries(rows) {
 	selectedCountries = {}
 	var matched = []
-	var unmatched = []
 
 	$.each(rows, each_row)
 	map.data.setStyle(feature_style)
-	showCountryList(matched, unmatched)
 	fitSelectedCountries(matched)
 
 	function each_row(index, row) {
-		var ansname = String(row.ansname || row.ANSNAME || '').trim()
-		var ansdesc = String(row.ansdesc || row.ANSDESC || '').trim()
-		var geoName = mapCountryName(ansname)
+		var countryname = String(row.countryname || row.COUNTRYNAME || '').trim()
+		var sitename = String(row.sitename || row.SITENAME || '').trim()
+		var geoName = mapCountryName(countryname)
+		if (!geoName || !countryFeatures[geoName]) {
+			return
+		}
 		var item = {
-			ansname: ansname,
-			ansdesc: ansdesc,
+			countryname: countryname,
+			sitename: sitename,
 			geoName: geoName
 		}
-		if (geoName && countryFeatures[geoName]) {
-			selectedCountries[geoName] = true
-			matched.push(item)
-		} else {
-			unmatched.push(item)
-		}
+		selectedCountries[geoName] = item
+		matched.push(item)
 	}
 }
 
@@ -287,29 +304,6 @@ function fitSelectedCountries(matched) {
 		var part = featureFocusBounds(feature)
 		bounds.extend(part.getSouthWest())
 		bounds.extend(part.getNorthEast())
-	}
-}
-
-function showCountryList(matched, unmatched) {
-	var $list = $('#spice-footer-list').empty()
-
-	$.each(matched, append_country)
-	$.each(unmatched, append_country)
-
-	function append_country(index, item) {
-		var $item = $('<li></li>')
-		if (item.ansdesc) {
-			$item.append(
-				$('<a></a>')
-					.attr('href', item.ansdesc)
-					.attr('target', '_blank')
-					.attr('rel', 'noopener noreferrer')
-					.text(item.ansname)
-			)
-		} else {
-			$item.text(item.ansname)
-		}
-		$list.append($item)
 	}
 }
 

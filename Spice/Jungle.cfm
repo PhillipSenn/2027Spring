@@ -1,6 +1,23 @@
 <cfscript>
+param form.actid = 0;
 request.container = 'container-fluid';
-q = new dbo.proc().exec('q.where_act', form.actid);
+q = queryExecute("
+	SELECT spiceid, spicename
+	FROM SpiceJungle.dbo.spice
+	ORDER BY spicename
+");
+polled = queryExecute("
+	SELECT poll.poll_spice
+	FROM SpiceJungle.dbo.poll
+	INNER JOIN grade
+		ON grade.gradeid = poll.poll_grade
+	WHERE grade.grade_usr = :usrid
+	AND grade.grade_act = :actid
+", {
+	usrid: { value: request.usr.usrid, cfsqltype: "cf_sql_integer" },
+	actid: { value: form.actid, cfsqltype: "cf_sql_integer" }
+});
+polledList = valueList(polled.poll_spice);
 countryAliasesJson = fileRead(expandPath('country-aliases.json'), 'utf-8');
 include '/Inc/header6.cfm';
 </cfscript>
@@ -10,16 +27,15 @@ include '/Inc/header6.cfm';
 	<section class="map-panel">
 		<aside class="spice-sidebar">
 			<form id="spice-form" class="spice-list" autocomplete="off">
-				<cfloop query="q">
-					<label class="spice-option">
-						<input type="radio" name="qid" value="#qid#">
-						<span>#encodeForHTML(qname)#</span>
-					</label>
-				</cfloop>
+				<div class="btn-group-vertical w-100" role="group" aria-label="Spices">
+					<cfloop query="q">
+						<label class="btn-check #(listFind(polledList, spiceid) ? 'btn-subtle' : 'btn-outline')# theme-primary">
+							<input type="radio" name="spiceid" value="#spiceid#" autocomplete="off">
+							#encodeForHTML(spicename)#
+						</label>
+					</cfloop>
+				</div>
 			</form>
-			<footer class="spice-footer">
-				<ol id="spice-footer-list" class="mb-0"></ol>
-			</footer>
 		</aside>
 		<div id="map" aria-label="World map of spice countries of origin"></div>
 	</section>
@@ -38,4 +54,3 @@ function initMap() {
 </script>
 <cfinclude template="/Inc/footer6.cfm">
 </cfoutput>
-
