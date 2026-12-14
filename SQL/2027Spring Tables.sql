@@ -196,6 +196,22 @@ select ansid,ansname,ansdesc
 from ans
 where ans_q=@qid
 go
+create or alter proc grade.merge_act
+(@id uniqueidentifier
+,@actid int
+,@earned int
+) as
+declare @usrid int=(select usrid from usr where id=@id)
+declare @gradeid int=(select gradeid from grade where grade_usr=@usrid and grade_act=@actid)
+if @gradeid is null begin
+	insert into grade(grade_usr,grade_act) values(@usrid,@actid)
+	select @gradeid=scope_identity()
+end
+update grade set
+ earned = case when @earned > 100 then 100 else @earned end
+where gradeid = @gradeid
+select earned from grade where gradeid=@gradeid
+go
 create or alter proc poll.merge_q_all -- All questions must be answered
 (@id uniqueidentifier
 ,@qid int

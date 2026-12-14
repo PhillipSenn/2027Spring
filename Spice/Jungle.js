@@ -168,7 +168,7 @@ function show_earned(response) {
 		.attr('aria-valuenow', pct)
 		.text(pct + '%')
 	if (pct >= 100) {
-		bar.addClass('bg-success progress-bar-striped progress-bar-animated fw-bold')
+		bar.removeClass('bg-primary').addClass('bg-success fw-bold')
 	}
 }
 

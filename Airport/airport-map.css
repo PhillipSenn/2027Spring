@@ -1,0 +1,95 @@
+html,
+body {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+
+body {
+	display: flex;
+	flex-direction: column;
+}
+
+main.container-fluid {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.airport-map-layout {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	margin-bottom: 0;
+	position: relative;
+}
+
+.airport-map-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem 1.25rem;
+	flex: 0 0 auto;
+}
+
+.airport-map-filters .btn-check {
+	min-width: 5.5rem;
+}
+
+/* Unchecked hover/active must not look like the pressed (checked) solid state. */
+.airport-map-filters .btn-check:not(:has(input:checked)):hover,
+.airport-map-filters .btn-check:not(:has(input:checked)):active,
+.airport-map-filters .btn-check:not(:has(input:checked)):focus-visible {
+	color: var(--bs-theme-fg) !important;
+	background-color: transparent !important;
+	background-image: none !important;
+	border-color: var(--bs-theme-border) !important;
+	box-shadow: none !important;
+}
+
+#map {
+	flex: 1 1 auto;
+	min-height: 0;
+	width: 100%;
+	border: 1px solid rgba(0, 0, 0, 0.125);
+	border-radius: 0.25rem;
+}
+
+.airport-map-layout > footer {
+	position: absolute;
+	left: 0.75rem;
+	bottom: 0.75rem;
+	z-index: 1;
+	margin: 0;
+	padding: 0.25rem 0.5rem;
+	border: 0;
+	border-radius: 0.25rem;
+	background: rgba(255, 255, 255, 0.9);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+	pointer-events: auto;
+}
+
+.airport-info {
+	max-width: 16rem;
+}
+
+/* Google InfoWindow reserves a top row for the close button; hide that chrome. */
+.airport-map-layout .gm-style-iw-chr {
+	display: none !important;
+}
+
+.airport-map-layout .gm-style-iw-d {
+	overflow: auto !important;
+}
+
+.airport-info-photo {
+	display: block;
+	width: 100%;
+	max-height: 10rem;
+	object-fit: cover;
+	border-radius: 0.25rem;
+	margin-top: 0.5rem;
+}
