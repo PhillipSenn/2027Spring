@@ -410,6 +410,7 @@ CREATE TABLE dbo.airport (
 	home_link VARCHAR(200) NULL,
 	wikipedia_link VARCHAR(200) NULL,
 	keywords NVARCHAR(400) NULL,
+	nav_code AS (COALESCE(NULLIF(icao_code, ''), NULLIF(gps_code, ''))),
 	CONSTRAINT PK_airport PRIMARY KEY CLUSTERED (airportid),
 	CONSTRAINT UQ_airport_ident UNIQUE NONCLUSTERED (ident),
 	CONSTRAINT FK_airport_type FOREIGN KEY (airport_type) REFERENCES dbo.type (typeid),
@@ -604,4 +605,10 @@ join icao_last2 on icao_last2.icao_first = left(airport.icao_code, 1)
 where airport_type = 1 and airport.icao_code is not null
 
 */
-select * from airport
+select icao_code,gps_code,nav_code  
+from airport
+where gps_code is null
+
+select icao_code,gps_code,nav_code 
+from airport
+where icao_code is null
