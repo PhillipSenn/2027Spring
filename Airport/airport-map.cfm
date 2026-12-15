@@ -26,25 +26,8 @@ airports = queryExecute("
 	ORDER BY a.airportname
 ");
 
-mappedAirports = [];
-for (row in airports) {
-	arrayAppend(mappedAirports, {
-		airportid: row.airportid,
-		ident: row.ident,
-		airportType: val(row.airport_type),
-		iata: len(trim(toString(row.iata_code))) ? trim(toString(row.iata_code)) : "",
-		icao: len(trim(toString(row.icao_code))) ? trim(toString(row.icao_code)) : "",
-		name: row.airportname,
-		city: len(trim(toString(row.municipality))) ? trim(toString(row.municipality)) : "",
-		country: row.countryname,
-		countryCode: row.country_code,
-		wikipedia: len(trim(toString(row.wikipedia_link))) ? trim(toString(row.wikipedia_link)) : "",
-		lat: val(row.lat),
-		lng: val(row.lng)
-	});
-}
-
-include "/Inc/header6.cfm";
+include '/Inc/header6.cfm'
+include '/Passwords/gmap.cfm'
 </cfscript>
 
 <cfoutput>
@@ -68,9 +51,46 @@ include "/Inc/header6.cfm";
 	</footer>
 </article>
 
-<script type="application/json" id="mapped-airports">#serializeJSON(mappedAirports)#</script>
-<script type="application/json" id="map-center">#serializeJSON(hickory)#</script>
-<cfinclude template="/Passwords/gmap.cfm">
-<script type="application/json" id="google-maps-key">#serializeJSON(myGoogleKey)#</script>
+<div hidden>
+	<table id="mapped-airports">
+		<thead>
+			<tr>
+				<th>airportid</th>
+				<th>ident</th>
+				<th>airport_type</th>
+				<th>iata</th>
+				<th>icao</th>
+				<th>name</th>
+				<th>city</th>
+				<th>country</th>
+				<th>country_code</th>
+				<th>wikipedia</th>
+				<th>lat</th>
+				<th>lng</th>
+			</tr>
+		</thead>
+		<tbody>
+			<cfloop query="airports">
+				<tr>
+					<td>#airportid#</td>
+					<td>#ident#</td>
+					<td>#airport_type#</td>
+					<td>#iata_code#</td>
+					<td>#icao_code#</td>
+					<td>#airportname#</td>
+					<td>#municipality#</td>
+					<td>#countryname#</td>
+					<td>#country_code#</td>
+					<td>#wikipedia_link#</td>
+					<td>#lat#</td>
+					<td>#lng#</td>
+				</tr>
+			</cfloop>
+		</tbody>
+	</table>
+	<div id="lat">#hickory.lat#</div>
+	<div id="lng">#hickory.lng#</div>
+	<div id="google-maps-key">#myGoogleKey#</div>
+</div>
 <cfinclude template="/Inc/footer6.cfm">
 </cfoutput>

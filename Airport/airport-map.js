@@ -1,28 +1,39 @@
 var mappedAirports = []
-var mapCenter = { lat: 35.7411, lng: -81.3895 }
+var mapCenter = { lat: 0, lng: 0 }
 var mapMarkers = []
 var mapInfo
 var mapRef
 var wikiPhotoCache = {}
 var activeInfoKey = ""
 
-function readJson(id, fallback) {
-	var el = document.getElementById(id)
-	if (!el) return fallback
-	var text = String(el.textContent || "").trim()
-	if (text.indexOf("//") === 0) text = text.slice(2).trim()
-	try {
-		return JSON.parse(text)
-	} catch (err) {
-		return fallback
-	}
+function cellText(row, index) {
+	var cell = row.cells[index]
+	return cell ? String(cell.textContent || "").trim() : ""
 }
 
-function airportField(airport, key) {
-	var upper = key.toUpperCase()
-	if (airport[key] != null) return airport[key]
-	if (airport[upper] != null) return airport[upper]
-	return ""
+function readMappedAirports() {
+	var table = document.getElementById("mapped-airports")
+	if (!table || !table.tBodies.length) return []
+	var rows = table.tBodies[0].rows
+	var list = []
+	for (var i = 0; i < rows.length; i++) {
+		var row = rows[i]
+		list.push({
+			airportid: cellText(row, 0),
+			ident: cellText(row, 1),
+			airportType: Number(cellText(row, 2)),
+			iata: cellText(row, 3),
+			icao: cellText(row, 4),
+			name: cellText(row, 5),
+			city: cellText(row, 6),
+			country: cellText(row, 7),
+			countryCode: cellText(row, 8),
+			wikipedia: cellText(row, 9),
+			lat: Number(cellText(row, 10)),
+			lng: Number(cellText(row, 11))
+		})
+	}
+	return list
 }
 
 function escapeHtml(text) {
@@ -156,12 +167,12 @@ function applyAirportFilter() {
 }
 
 function initMap() {
-	mappedAirports = readJson("mapped-airports", [])
-	var center = readJson("map-center", mapCenter)
-	mapCenter = {
-		lat: Number(center.lat != null ? center.lat : center.LAT),
-		lng: Number(center.lng != null ? center.lng : center.LNG)
-	}
+	mappedAirports = readMappedAirports()
+	var latEl = document.getElementById("lat")
+	var lngEl = document.getElementById("lng")
+	var lat = Number(latEl ? latEl.textContent : mapCenter.lat)
+	var lng = Number(lngEl ? lngEl.textContent : mapCenter.lng)
+	if (isFinite(lat) && isFinite(lng)) mapCenter = { lat: lat, lng: lng }
 
 	mapRef = new google.maps.Map(document.getElementById("map"), {
 		center: mapCenter,
@@ -180,7 +191,6 @@ function initMap() {
 		mapInfo.close()
 	})
 
-	var list = Array.isArray(mappedAirports) ? mappedAirports : []
 	var largeIcon = {
 		url: "airport-marker.svg",
 		scaledSize: new google.maps.Size(28, 28),
@@ -192,19 +202,19 @@ function initMap() {
 		anchor: new google.maps.Point(12, 12)
 	}
 
-	list.forEach(function (airport) {
-		var lat = Number(airportField(airport, "lat"))
-		var lng = Number(airportField(airport, "lng"))
+	mappedAirports.forEach(function (airport) {
+		var lat = Number(airport.lat)
+		var lng = Number(airport.lng)
 		if (!isFinite(lat) || !isFinite(lng)) return
 
-		var type = Number(airportField(airport, "airportType") || airportField(airport, "AIRPORTTYPE"))
-		var name = String(airportField(airport, "name") || "")
+		var type = Number(airport.airportType)
+		var name = String(airport.name || "")
 		var shortName = displayAirportName(name)
-		var iata = String(airportField(airport, "iata") || "")
-		var icao = String(airportField(airport, "icao") || "")
-		var city = String(airportField(airport, "city") || "")
-		var country = String(airportField(airport, "country") || "")
-		var wikipedia = String(airportField(airport, "wikipedia") || "")
+		var iata = String(airport.iata || "")
+		var icao = String(airport.icao || "")
+		var city = String(airport.city || "")
+		var country = String(airport.country || "")
+		var wikipedia = String(airport.wikipedia || "")
 		var position = { lat: lat, lng: lng }
 		var marker = new google.maps.Marker({
 			position: position,
@@ -218,7 +228,7 @@ function initMap() {
 			if (iata) codes.push(iata)
 			if (icao) codes.push(icao)
 			openAirportInfo(marker, {
-				key: String(airportField(airport, "airportid") || name + "|" + lat + "|" + lng),
+				key: String(airport.airportid || name + "|" + lat + "|" + lng),
 				name: shortName || name,
 				wikipedia: wikipedia,
 				typeLabel: type === 1 ? "Large" : type === 2 ? "Medium" : "",
@@ -270,7 +280,8 @@ function googleMapsError() {
 }
 
 function loadGoogleMaps() {
-	var key = readJson("google-maps-key", "")
+	var keyEl = document.getElementById("google-maps-key")
+	var key = keyEl ? String(keyEl.textContent || "").trim() : ""
 	if (!key) {
 		googleMapsError()
 		return
