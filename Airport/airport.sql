@@ -612,3 +612,7 @@ where gps_code is null
 select icao_code,gps_code,nav_code 
 from airport
 where icao_code is null
+
+select local_code,iata_code,airportname
+from airport
+where local_code <> iata_code
