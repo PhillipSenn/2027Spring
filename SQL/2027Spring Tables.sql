@@ -1,3 +1,15 @@
+-- Textbook is made up of chapters.
+--    Chapters are made up of modules.
+--       Modules are made up of:
+--          Introduction
+--          The content itself
+--             Review Session Quick Check (Word, Excel, PowerPoint, MS-Access, )
+--          Summary
+--          Review Questions
+--          Discussion Questions
+--          Critical Thinking Activities
+--          Key Terms
+
 use lr2027Spring
 /*
 declare @usrid int=(select usrid from usr where id=@id)
@@ -111,6 +123,13 @@ create table cat
 ,cat_grp int
 ,catname nvarchar(max)
 )
+go
+set identity_insert cat on
+insert into cat(catid,cat_grp,catname)
+select catid,cat_grp,catname
+from LR2026Fall2..cat
+order by catid
+set identity_insert cat off
 go
 drop table if exists poll
 go
