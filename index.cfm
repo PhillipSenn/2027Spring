@@ -10,6 +10,7 @@ act = new dbo.proc().usr('act.where_usr')
 		<table>
 			<thead>
 				<tr>
+					<th>Category</th>
 					<th>Group</th>
 					<th>Assignment</th>
 					<th class="text-end">Earned</th>
@@ -17,6 +18,9 @@ act = new dbo.proc().usr('act.where_usr')
 			</thead>
 			<cfloop query="act">
 				<tr data-actid="#actid#">
+					<td>
+						#catname#
+					</td>
 					<td>
 						#grpname#
 					</td>

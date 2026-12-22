@@ -77,6 +77,7 @@ create table q
 (qid int identity(10000,1) primary key
 ,q_act int
 ,qname nvarchar(max)
+,qsort int
 )
 go
 set identity_insert q on
@@ -256,7 +257,12 @@ if @pollid is null begin
 	select @pollid=scope_identity()
 end
 declare @possible int=(select count(*) from q where q_act=@actid)
-declare @polled int=(select count(*) from poll where poll_grade=@gradeid)
+declare @polled int=(
+	select count(*) 
+	from poll 
+	join q on poll_q=qid 
+	where poll_grade=@gradeid
+)
 declare @earned int = 100.0 * @polled/ @possible
 update grade set
  earned=@earned
@@ -270,3 +276,4 @@ select * from ans
 */
 
 select * from usr
+select * from poll order by pollid desc

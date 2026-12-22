@@ -1,6 +1,5 @@
 <cfscript>
 param form.actid = 0
-request.progress.anim = true
 if (structKeyExists(form, 'qid')) {
 	new dbo.proc().usr('poll.merge_q_all', form.qid)
 }
@@ -67,7 +66,10 @@ if (q.recordCount) {
 	}
 	qtext &= mid(q.qname, pos, len(q.qname) - pos + 1)
 	if (!arrayLen(blanks)) {
-		qtext &= '<br>' & blank(trim(allAnswers))
+		// No blanks in the question: each answer goes in its own paragraph, and each must be clicked
+		for (answer in answers) {
+			qtext &= '<p class="answer mt-3 mb-0">' & blank(trim(answer)) & '</p>'
+		}
 	}
 } else {
 	// Nothing left to answer: list every question with its answer(s) underneath
@@ -104,7 +106,23 @@ if (q.recordCount) {
 <cfif q.recordCount>
 	<div class="card" data-qid="#q.qid#">
 		<div class="card-body">
-			<p class="card-text">#qtext#</p>
+			<div class="row">
+				<div class="col">
+					<div class="card-text typing">#qtext#</div>
+				</div>
+				<div class="col-auto border-start ps-4">
+					<div class="speed">
+						<div id="speedLabel" class="speed-label">Typing delay</div>
+						<div class="speed-box">
+							<div id="speed" class="speed-value" role="spinbutton" tabindex="0" aria-labelledby="speedLabel"
+								aria-valuemin="0" aria-valuemax="150" aria-valuenow="45" data-steps="0,10,20,45,70,100,150">45 ms</div>
+							<div class="speed-arrows">
+								<button type="button" class="speed-up" tabindex="-1" aria-label="Longer delay">&##9650;</button>
+								<button type="button" class="speed-down" tabindex="-1" aria-label="Shorter delay">&##9660;</button>
+							</div>
+						</div>					</div>
+				</div>
+			</div>
 		</div>
 		<div class="card-footer-slide">
 			<form class="card-footer" method="post" action="#cgi.script_name#?id=#request.usr.id#&actid=#form.actid#">

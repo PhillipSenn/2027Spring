@@ -103,14 +103,14 @@ writeoutput('<body class="' & request.body & '">')
 							<a class="nav-link" href="#request.home#grp.cfm?id=#request.usr.id#&grpid=#actIds.grpid#">#act.grpname#</a>
 						</li>
 					</cfif>
-					<cfif !findNoCase('/grp',request.dir) and !findNoCase('/cat',request.dir)>
-						<li class="nav-item">
-							<a class="nav-link" href="#cgi.script_name#?id=#request.usr.id#&actid=#form.actid#">#act.actname#</a>
-						</li>
-					</cfif>
 					<cfif !findNoCase('/grp',request.dir) and len(act.catname)>
 						<li class="nav-item">
 							<a class="nav-link" href="#request.home#cat.cfm?id=#request.usr.id#&catid=#actIds.catid#">#act.catname#</a>
+						</li>
+					</cfif>
+					<cfif !findNoCase('/grp',request.dir) and !findNoCase('/cat',request.dir)>
+						<li class="nav-item">
+							<a class="nav-link" href="#cgi.script_name#?id=#request.usr.id#&actid=#form.actid#">#act.actname#</a>
 						</li>
 					</cfif>
 				</cfif>
