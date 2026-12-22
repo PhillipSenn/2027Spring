@@ -1,16 +1,17 @@
+use lr2027Spring
+
 -- Textbook is made up of chapters.
 --    Chapters are made up of modules.
 --       Modules are made up of:
 --          Introduction
 --          The content itself
---             Review Session Quick Check (Word, Excel, PowerPoint, MS-Access, )
+--             Review. Session Quick Check (Word, Excel, PowerPoint, MS-Access, )
 --          Summary
 --          Review Questions
 --          Discussion Questions
 --          Critical Thinking Activities
 --          Key Terms
 
-use lr2027Spring
 /*
 declare @usrid int=(select usrid from usr where id=@id)
 */
@@ -116,6 +117,12 @@ create table grp
 ,grpname nvarchar(max)
 )
 go
+set identity_insert grp on
+insert into grp(grpid,grpname)
+select grpid,grpname
+from lr2026fall2..grp
+set identity_insert grp off
+go
 drop table if exists cat
 go
 create table cat
@@ -130,6 +137,7 @@ select catid,cat_grp,catname
 from LR2026Fall2..cat
 order by catid
 set identity_insert cat off
+select * from cat
 go
 drop table if exists poll
 go

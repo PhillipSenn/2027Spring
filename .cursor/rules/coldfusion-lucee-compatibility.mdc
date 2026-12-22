@@ -1,0 +1,25 @@
+---
+description: All CFML solutions must work in both Adobe ColdFusion 2025 and Lucee
+alwaysApply: true
+---
+
+# Adobe ColdFusion 2025 + Lucee Compatibility
+
+Every CFML solution (`.cfm`, `.cfc`, `.cfml`, `Application.cfc`, etc.) must run correctly on **both** Adobe ColdFusion 2025 and Lucee.
+
+- Use only syntax, tags, and functions supported by both engines.
+- Avoid engine-specific features unless guarded by a runtime check with an equivalent fallback for the other engine.
+- Avoid engine-specific admin settings, Java internals, and undocumented behavior.
+- Be careful with known differences: `queryExecute` options, `serializeJSON` casing/query format, `cfquery` return types, `cfdump` output, scope cascading and null handling, `cfsetting`, `cfimage`/`cfspreadsheet`, `cfhttp` behavior, and mapping/datasource definitions in `Application.cfc`.
+- If a feature is available in only one engine, say so and provide a portable alternative.
+
+## Engine detection (only when unavoidable)
+
+```cfml
+<cfset isLucee = structKeyExists(server, "lucee")>
+<cfif isLucee>
+	<!--- Lucee-specific fallback --->
+<cfelse>
+	<!--- Adobe ColdFusion-specific path --->
+</cfif>
+```

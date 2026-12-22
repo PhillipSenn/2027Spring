@@ -1,0 +1,58 @@
+.progress-bar {
+	transition: width .8s ease-out;
+}
+
+.blank {
+	font-family: var(--bs-font-monospace, monospace); /* Each underscore is as wide as the letter that replaces it */
+	cursor: text;
+	white-space: pre-wrap;
+	letter-spacing: .2em; /* Gaps between underscores so each letter can be counted */
+}
+.blank.revealed {
+	cursor: text;
+	font-weight: bold;
+}
+.blank input {
+	width: calc(1ch + .2em); /* One character plus the blank's letter-spacing */
+	letter-spacing: inherit;
+	box-sizing: content-box;
+	padding: 0;
+	border: 0;
+	border-bottom: 2px solid currentColor;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: center;
+	outline: none;
+}
+.blank input::placeholder {
+	color: var(--bs-danger, red);
+	opacity: .6;
+}
+.blank input.wrong {
+	border-bottom-color: var(--bs-danger, red);
+	color: var(--bs-danger, red);
+}
+.blank.correct {
+	color: var(--bs-success, green);
+}
+
+/* Collapsed until the answer is correct, then slides open */
+.card-footer-slide {
+	display: grid;
+	grid-template-rows: 0fr;
+	transition: grid-template-rows .4s ease-out;
+}
+.card-footer-slide.open {
+	grid-template-rows: 1fr;
+}
+.card-footer-slide > .card-footer {
+	overflow: hidden;
+	min-height: 0;
+	transition: padding-block .4s ease-out;
+}
+.card-footer-slide:not(.open) > .card-footer {
+	padding-block: 0;
+	border-top-width: 0;
+	visibility: hidden;
+}

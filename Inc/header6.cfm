@@ -48,6 +48,14 @@ if (form.actid) {
 	if (act.recordcount) {
 		request.title = act.actname
 	}
+	// The nav links to the group and category pages pass grpid and catid, not actid
+	actIds = queryExecute("
+		SELECT act_grp AS grpid, act_cat AS catid
+		FROM act
+		WHERE actid = :actid
+	", {
+		actid: { value: form.actid, cfsqltype: 'cf_sql_integer' }
+	})
 	if (structKeyExists(request,'usr')) {
 		grade = new dbo.proc().usr('grade.where_act',form.actid)
 		if (request.progress.anim) {
@@ -92,7 +100,7 @@ writeoutput('<body class="' & request.body & '">')
 				<cfif form.actid>
 					<cfif len(act.grpname)>
 						<li class="nav-item">
-							<a class="nav-link" href="#request.home#grp/?id=#request.usr.id#&actid=#act.actid#">#act.grpname#</a>
+							<a class="nav-link" href="#request.home#grp.cfm?id=#request.usr.id#&grpid=#actIds.grpid#">#act.grpname#</a>
 						</li>
 					</cfif>
 					<cfif !findNoCase('/grp',request.dir) and !findNoCase('/cat',request.dir)>
@@ -102,7 +110,7 @@ writeoutput('<body class="' & request.body & '">')
 					</cfif>
 					<cfif !findNoCase('/grp',request.dir) and len(act.catname)>
 						<li class="nav-item">
-							<a class="nav-link" href="#request.home#cat?id=#request.usr.id#&actid=#form.actid#">#act.catname#</a>
+							<a class="nav-link" href="#request.home#cat.cfm?id=#request.usr.id#&catid=#actIds.catid#">#act.catname#</a>
 						</li>
 					</cfif>
 				</cfif>
