@@ -4,11 +4,27 @@
 	Works on Adobe ColdFusion 2025 and Lucee (no engine-specific features).
 --->
 <cfparam name="url.page" default="1">
+<cfparam name="url.module" default="1">
 
 <cfscript>
 	hash = chr(35); // a literal ## inside a CFML string would start an expression
 	// ---- Read and split the markdown into slides ----
-	deckDir = "Excel/NP Excel M01_PPT_export/"; // folder holding slides.md and images/
+	module = (isNumeric(url.module) AND url.module GTE 1 AND url.module LTE 12) ? int(url.module) : 1; // Only 1-12 exist; anything else falls back to 1
+	// The activity's group name decides which course folder holds the decks
+	param form.actid = 0;
+	deckGroup = queryExecute("
+		SELECT grp.grpname
+		FROM act
+		JOIN grp ON grp.grpid = act.act_grp
+		WHERE act.actid = :actid
+	", {
+		actid: { value: val(form.actid), cfsqltype: "cf_sql_integer" }
+	});
+	if (deckGroup.recordCount AND findNoCase("Access", deckGroup.grpname)) {
+		deckDir = "Access/NPAccess2019_M" & numberFormat(module, "00") & "_PPT-CE_export/"; // folder holding slides.md and images/
+	} else {
+		deckDir = "Excel/NP Excel M" & numberFormat(module, "00") & "_PPT_export/"; // Excel, and the fallback when the group name says neither
+	}
 	mdPath = expandPath(deckDir & "slides.md");
 	md = fileRead(mdPath, "utf-8");
 	md = replace(md, chr(13) & chr(10), chr(10), "all");
@@ -27,7 +43,39 @@
 	if (page > totalSlides) page = totalSlides;
 
 	// ---- Viewing a slide counts as done: record it before header6.cfm draws the progress bar ----
-	param form.actid = 0;
+	// One q row per slide (qsort = slide number), so every slide counts toward the grade
+	if (val(form.actid)) {
+		have = queryExecute("
+			SELECT qsort
+			FROM q
+			WHERE q_act = :actid
+		", {
+			actid: { value: val(form.actid), cfsqltype: "cf_sql_integer" }
+		});
+		haveSorts = valueList(have.qsort);
+		for (s = 1; s <= totalSlides; s++) {
+			if (listFind(haveSorts, s)) {
+				continue;
+			}
+			slideTitle = "Slide " & s;
+			slideLines = listToArray(slides[s], chr(10), false);
+			for (slideLine in slideLines) {
+				if (left(trim(slideLine), 3) EQ hash & hash & " ") {
+					slideTitle = mid(trim(slideLine), 4, len(trim(slideLine)));
+					break;
+				}
+			}
+			queryExecute("
+				INSERT INTO q(q_act, qname, qsort)
+				SELECT :actid, :qname, :qsort
+				WHERE NOT EXISTS (SELECT 1 FROM q WHERE q_act = :actid AND qsort = :qsort)
+			", {
+				actid: { value: val(form.actid), cfsqltype: "cf_sql_integer" },
+				qname: { value: slideTitle, cfsqltype: "cf_sql_nvarchar" },
+				qsort: { value: s, cfsqltype: "cf_sql_integer" }
+			});
+		}
+	}
 	// The question for this slide
 	q = queryExecute("
 		SELECT qid
@@ -169,7 +217,7 @@
 		.slide-layout { display: grid; grid-template-columns: minmax(0, 60rem) 14rem; gap: 1rem; justify-content: center; align-items: start; }
 		@media (max-width: 991px) { .slide-layout { grid-template-columns: minmax(0, 1fr); } }
 		.slide-card { max-width: 60rem; width: 100%; } /* Comfortable reading width */
-		.timing-body { max-height: 75vh; overflow-y: auto; padding: 0; }
+		.timing-body { max-height: 75vh; overflow-y: auto; padding: 0; position: relative; }
 		.timing-body table { width: 100%; margin: 0; font-size: .9rem; }
 		.timing-body th, .timing-body td { border-width: 0 0 1px; padding: .25rem .6rem; }
 		.timing-body td:last-child, .timing-body th:last-child { text-align: right; }
@@ -198,16 +246,16 @@
 	</div>
 	<div class="card-footer slide-nav">
 		<cfif page LT totalSlides>
-			<a class="next" href="slides.cfm?id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#page + 1#" title="Go to slide #page + 1# of #totalSlides#">Next &raquo;</a>
+			<a class="next" href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#page + 1#" title="Go to slide #page + 1# of #totalSlides#">Next &raquo;</a>
 		<cfelseif q.recordCount>
-			<a class="next" href="slides.cfm?id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#page#&amp;finish=1">Finish</a>
+			<a class="next" href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#page#&amp;finish=1">Finish</a>
 		<cfelse>
 			<span>Next &raquo;</span>
 		</cfif>
 		<cfif NOT lastPage>
 			<span class="float-end" title="No pages read yet"><i class="bi bi-chevron-double-right" aria-hidden="true"></i></span><!--- Nothing recorded yet (no actid): greyed out --->
 		<cfelse>
-			<a class="resume float-end" href="slides.cfm?id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#lastPage#" title="Last page read: slide #lastPage# of #totalSlides#" aria-label="Last page read (#lastPage# of #totalSlides#)">#lastPage# of #totalSlides# <i class="bi bi-chevron-double-right" aria-hidden="true"></i></a>
+			<a class="resume float-end" href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#lastPage#" title="Last page read: slide #lastPage# of #totalSlides#" aria-label="Last page read (#lastPage# of #totalSlides#)">#lastPage# of #totalSlides# <i class="bi bi-chevron-double-right" aria-hidden="true"></i></a>
 		</cfif>
 	</div>
 </div>
@@ -223,18 +271,33 @@
 				</thead>
 				<tbody>
 					<cfloop query="timing">
-						<tr<cfif timing.qsort EQ page> class="current"</cfif>>
+						<tr<cfif timing.qsort EQ page> class="current"</cfif><cfif timing.qsort EQ lastPage> id="lastRead"</cfif>>
 							<td>#timing.qsort#</td>
 							<td><cfif timing.seconds GTE 0>#timing.seconds#</cfif></td>
 						</tr>
 					</cfloop>
 				</tbody>
 				<tfoot>
-					<tr><th>Total</th><td>#totalSeconds#</td></tr>
+					<tr><th>Total</th><td title="#totalSeconds# seconds">#int(totalSeconds / 60)#:#numberFormat(totalSeconds MOD 60, "00")#</td></tr>
 				</tfoot>
 			</table>
 		</div>
 	</aside>
+	<script>
+		// Scroll the sidebar (not the page) so the last slide read is centered
+		// Waits for load because the site wraps tables in a .table-responsive div, which is what actually scrolls
+		window.addEventListener("load", function () {
+			var row = document.getElementById("lastRead");
+			if (!row) return;
+			var box = row.parentElement;
+			while (box && !(box.scrollHeight > box.clientHeight && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) {
+				box = box.parentElement; // Nearest ancestor that scrolls vertically
+			}
+			if (!box || box === document.body || box === document.documentElement) return;
+			var offset = row.getBoundingClientRect().top - box.getBoundingClientRect().top;
+			box.scrollTop += offset - (box.clientHeight - row.offsetHeight) / 2;
+		});
+	</script>
 </cfif>
 </div>
 <cfinclude template="/Inc/footer6.cfm">

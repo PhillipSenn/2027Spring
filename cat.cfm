@@ -49,7 +49,7 @@ act = queryExecute("
 								#grpname#
 							</td>
 							<td>
-								<a href="#actlink#?id=#request.usr.id#&actid=#actid#">#actname#</a>
+								<a href="#actlink##find('?', actlink) ? '&' : '?'#id=#request.usr.id#&actid=#actid#">#actname#</a>
 							</td>
 							<td class="text-end">
 								#earned#
