@@ -103,3 +103,4 @@ select * from country
 select * from site
 order by siteid
 */
+insert into act(actname,actlink) values('Spice Jungle','Spice/Jungle.cfm')

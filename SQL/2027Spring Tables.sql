@@ -93,14 +93,28 @@ create table ans
 (ansid int identity(1000,1) primary key
 ,ans_q int
 ,ansname nvarchar(max)
-,ansdesc nvarchar(max)
 ) 
 go
-insert into ans(ans_q,ansname,ansdesc)
-select ans_q,ansname,ansdesc
+insert into ans(ans_q,ansname)
+select ans_q,ansname
 from LR2026Fall2..ans
 join LR2026Fall2..q on ans_q=qid
 where q_act=367
+go
+drop table if exists correct
+go
+create table correct
+(correctid int identity primary key
+,correct_ans int
+)
+go
+drop table if exists video
+go
+create table video
+(videoid int identity primary key
+,video_act int
+,videoname varchar(max)
+)
 go
 drop table if exists grade
 go
@@ -146,8 +160,11 @@ create table poll
 (pollid int identity primary key
 ,poll_grade int
 ,poll_q int
+,polldate datetime2(0) default getdate()
 )
 go
+alter table poll
+add polldate datetime2(0) default getdate()
 --create schema usr authorization dbo
 --create schema act authorization dbo
 --create schema q authorization dbo

@@ -40,6 +40,10 @@ function onRequestStart(targetPage) {
 			return false
 		}
 	}
+	if (!structKeyExists(request, 'usr')) {
+		writeOutput('Missing id')
+		return false
+	}
 	session.id = request.usr.id
 	if (!len(request.usr.password) and lCase(getFileFromPath(targetPage)) != 'password.cfm') {
 		location(request.home & 'password.cfm?id=' & request.usr.id)

@@ -136,6 +136,19 @@
 		}
 	}
 
+	// ---- Rushed the previous slide? Then hold the Next and Last page read buttons back ----
+	rushSeconds = 10; // Previous slide read for less than this counts as rushed
+	holdSeconds = 7; // How long the buttons stay hidden
+	minSeconds = 7; // Sidebar times below this show in red
+	holdNext = false;
+	if (page GT 1) {
+		for (row in timing) {
+			if (row.qsort EQ page - 1 AND row.seconds GTE 0 AND row.seconds LT rushSeconds) {
+				holdNext = true;
+			}
+		}
+	}
+
 	// ---- Turn this slide's markdown into HTML ----
 	lines = listToArray(slides[page], chr(10), true);
 	title = "";
@@ -231,6 +244,8 @@
 		details { margin-top: 1.5rem; color: ##444; }
 		.slide-nav a, .slide-nav span { display: inline-block; padding: .5rem 1.25rem; border-radius: .3rem; text-decoration: none; background: ##217346; color: ##fff; }
 		.slide-nav span { background: ##aaa; }
+		.slide-nav a.next, .slide-nav a.resume { transition: opacity 1s ease-in; }
+		.slide-nav a.waiting { opacity: 0; pointer-events: none; } /* Next and Last page read are held back together */
 		.slide-nav a.resume { background: ##fff; color: ##217346; border: 1px solid ##217346; }
 	</style>
 <div class="slide-layout">
@@ -246,19 +261,32 @@
 	</div>
 	<div class="card-footer slide-nav">
 		<cfif page LT totalSlides>
-			<a class="next" href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#page + 1#" title="Go to slide #page + 1# of #totalSlides#">Next &raquo;</a>
+			<a class="next<cfif holdNext> waiting</cfif>"<cfif holdNext> aria-disabled="true" tabindex="-1"</cfif> href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#page + 1#" title="Go to slide #page + 1# of #totalSlides#">Next &raquo;</a>
 		<cfelseif q.recordCount>
-			<a class="next" href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#page#&amp;finish=1">Finish</a>
+			<a class="next<cfif holdNext> waiting</cfif>"<cfif holdNext> aria-disabled="true" tabindex="-1"</cfif> href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#page#&amp;finish=1">Finish</a>
 		<cfelse>
 			<span>Next &raquo;</span>
 		</cfif>
 		<cfif NOT lastPage>
 			<span class="float-end" title="No pages read yet"><i class="bi bi-chevron-double-right" aria-hidden="true"></i></span><!--- Nothing recorded yet (no actid): greyed out --->
 		<cfelse>
-			<a class="resume float-end" href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#lastPage#" title="Last page read: slide #lastPage# of #totalSlides#" aria-label="Last page read (#lastPage# of #totalSlides#)">#lastPage# of #totalSlides# <i class="bi bi-chevron-double-right" aria-hidden="true"></i></a>
+			<a class="resume float-end<cfif holdNext> waiting</cfif>"<cfif holdNext> aria-disabled="true" tabindex="-1"</cfif> href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#lastPage#" title="Last page read: slide #lastPage# of #totalSlides#" aria-label="Last page read (#lastPage# of #totalSlides#)">#lastPage# of #totalSlides# <i class="bi bi-chevron-double-right" aria-hidden="true"></i></a>
 		</cfif>
 	</div>
 </div>
+<cfif holdNext>
+		<noscript><style>.slide-nav a.waiting { opacity: 1; pointer-events: auto; }</style></noscript><!--- Without JavaScript nothing could ever re-enable it --->
+	<script>
+		// Previous slide was rushed: the buttons stay invisible and disabled for #holdSeconds# seconds, then fade in
+		setTimeout(function () {
+			document.querySelectorAll(".slide-nav a.waiting").forEach(function (a) { // Next and Last page read
+				a.classList.remove("waiting");
+				a.removeAttribute("aria-disabled");
+				a.removeAttribute("tabindex");
+			});
+		}, #holdSeconds# * 1000);
+	</script>
+</cfif>
 <cfif timing.recordCount>
 	<aside class="card" aria-label="Seconds per slide">
 		<div class="card-header">
@@ -273,7 +301,7 @@
 					<cfloop query="timing">
 						<tr<cfif timing.qsort EQ page> class="current"</cfif><cfif timing.qsort EQ lastPage> id="lastRead"</cfif>>
 							<td>#timing.qsort#</td>
-							<td><cfif timing.seconds GTE 0>#timing.seconds#</cfif></td>
+							<td<cfif timing.seconds GTE 0 AND timing.seconds LT minSeconds> class="fg-danger"</cfif>><cfif timing.seconds GTE 0>#timing.seconds#</cfif></td>
 						</tr>
 					</cfloop>
 				</tbody>

@@ -1,0 +1,36 @@
+.video-player .video-stage { position: relative; }
+.video-player video { width: 100%; max-height: 75vh; background: #000; cursor: pointer; display: block; }
+.video-player .video-play-overlay {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	padding: 0;
+	background: transparent;
+	cursor: pointer;
+}
+.video-player .video-play-overlay[hidden] { display: none; }
+.video-player .video-play-icon {
+	width: 4.75rem;
+	height: 4.75rem;
+	border-radius: 50%;
+	background: rgba(0, 0, 0, .65);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.video-player .video-play-icon::after {
+	content: "";
+	border-style: solid;
+	border-width: .85rem 0 .85rem 1.45rem;
+	border-color: transparent transparent transparent #fff;
+	margin-left: .25rem;
+}
+.video-player .card-footer { display: flex; flex-direction: column; align-items: stretch; gap: .5rem; }
+.video-player .video-time-row { display: flex; }
+.video-player #videoDuration { margin-left: auto; }
+.video-player #videoSeek { display: none; width: 100%; overflow-x: scroll; overflow-y: hidden; }
+.video-player #videoSeek.is-ready { display: block; }
+.video-player .video-seek-track { width: 1600%; height: 1rem; }
