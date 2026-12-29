@@ -3,6 +3,20 @@ param form.actid = 0
 param form.qid = 0
 param form.ansid = ""
 
+function questionHTML(raw) {
+	var html = encodeForHTML(raw & "")
+	html = replaceNoCase(html, "&lt;br&gt;", "<br>", "all")
+	html = replaceNoCase(html, "&lt;br/&gt;", "<br>", "all")
+	html = replaceNoCase(html, "&lt;br /&gt;", "<br>", "all")
+	html = replaceNoCase(html, "&lt;br" & chr(47) & "&gt;", "<br>", "all")
+	html = replaceNoCase(html, "&lt;br&##x2f;&gt;", "<br>", "all")
+	html = replaceNoCase(html, "&lt;strong&gt;", "<strong>", "all")
+	html = replaceNoCase(html, "&lt;" & chr(47) & "strong&gt;", "</strong>", "all")
+	html = replaceNoCase(html, "&lt;&##x2f;strong&gt;", "</strong>", "all")
+	html = replaceNoCase(html, "&lt;&##47;strong&gt;", "</strong>", "all")
+	return html
+}
+
 function pickedIds(raw) {
 	ids = {}
 	if (!len(trim(raw))) {
@@ -65,6 +79,7 @@ if (val(form.qid) && len(trim(form.ansid))) {
 		", {
 			qid: { value: val(form.qid), cfsqltype: "cf_sql_integer" }
 		})
+		new dbo.proc().usr("guess.merge_ansids", form.ansid)
 		if (answersMatch(pickedAns, pickedIds(form.ansid))) {
 			new dbo.proc().usr("poll.merge_q_all", val(form.qid))
 			location(request.home & "?id=" & request.usr.id, false)
@@ -100,13 +115,9 @@ include "/Inc/header6.cfm"
 </cfscript>
 
 <cfoutput>
-<style>
-	.video-question .form-field-card.text-danger { color: ##b02a37; }
-	.video-question .form-field-card.text-success { color: ##198754; }
-</style>
 <div class="card video-question">
 	<cfif q.recordCount>
-		<div class="card-header theme-primary theme-subtle">#encodeForHTML(q.qname)#</div>
+		<div class="card-header theme-primary theme-subtle">#questionHTML(q.qname)#</div>
 		<form method="post" action="question.cfm?id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#">
 			<div class="card-body">
 				<input type="hidden" name="qid" value="#q.qid#">
@@ -126,7 +137,7 @@ include "/Inc/header6.cfm"
 				</div>
 			</div>
 			<div class="card-footer">
-				<button type="submit" id="saveBtn" class="btn-solid theme-success btn-styled" disabled>Save</button>
+				<button type="submit" id="saveBtn" class="btn-outline theme-success btn-styled" disabled>Save</button>
 			</div>
 		</form>
 	<cfelse>

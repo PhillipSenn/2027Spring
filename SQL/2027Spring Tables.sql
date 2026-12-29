@@ -62,7 +62,9 @@ create table act
 ,act_grp int
 ,act_cat int
 ,actname nvarchar(max)
+,actdesc nvarchar(max)
 ,actlink varchar(255)
+,weekNo int
 ,actsort int
 ,isVisible int default 1
 )
@@ -130,6 +132,7 @@ go
 create table grp
 (grpid int identity primary key 
 ,grpname nvarchar(max)
+,grpsort int
 )
 go
 set identity_insert grp on
@@ -144,6 +147,7 @@ create table cat
 (catid int identity primary key
 ,cat_grp int
 ,catname nvarchar(max)
+,catsort int
 )
 go
 set identity_insert cat on
@@ -163,8 +167,15 @@ create table poll
 ,polldate datetime2(0) default getdate()
 )
 go
-alter table poll
-add polldate datetime2(0) default getdate()
+drop table if exists guess
+go
+create table guess
+(guessid int identity primary key
+,guess_grade int
+,guess_ans int
+,guessdate datetime2(0)
+)
+
 --create schema usr authorization dbo
 --create schema act authorization dbo
 --create schema q authorization dbo
@@ -174,6 +185,7 @@ add polldate datetime2(0) default getdate()
 --create schema grade authorization dbo
 --create schema poll authorization dbo
 --create schema guess authorization dbo
+
 create or alter proc usr.where_usr
 (@usrid int
 ) as
@@ -218,6 +230,7 @@ create or alter proc act.where_usr
 ) as
 declare @usrid int=(select usrid from usr where id=@id)
 select actid,actname,actlink,actsort,isVisible
+	,weekNo
 	,grpname
 	,catname
 	,earned
@@ -225,7 +238,7 @@ from act
 left join grade on grade_usr=@usrid and grade_act=actid
 left join grp on act_grp=grpid
 left join cat on act_cat=catid
-order by actsort,actid
+order by weekNo,grpsort,catsort,actsort,actid
 go
 create or alter proc q.where_act
 (@actid int
@@ -286,6 +299,39 @@ update grade set
 where gradeid=@gradeid
 select @earned as earned
 go
+
+create or alter proc guess.merge_ansids
+(@id uniqueidentifier
+,@ansids varchar(max)
+) as
+declare @usrid int=(select usrid from usr where id=@id)
+declare @picked table (ansid int primary key)
+insert into @picked(ansid)
+select distinct try_convert(int,trim(value))
+from string_split(@ansids,',')
+where try_convert(int,trim(value)) is not null
+declare @qid int=(
+	select top 1 ans_q
+	from ans
+	join @picked p on ans.ansid=p.ansid
+)
+delete from @picked
+where ansid not in (select ansid from ans where ans_q=@qid)
+if @qid is null or not exists(select 1 from @picked) return
+declare @actid int=(select q_act from q where qid=@qid)
+declare @gradeid int=(select gradeid from grade where grade_usr=@usrid and grade_act=@actid)
+if @gradeid is null begin
+	insert into grade(grade_usr,grade_act) values(@usrid,@actid)
+	select @gradeid=scope_identity()
+end
+delete from guess
+where guess_grade=@gradeid
+and guess_ans in (select ansid from ans where ans_q=@qid)
+insert into guess(guess_grade,guess_ans,guessdate)
+select @gradeid,ansid,getdate()
+from @picked
+go
+
 /*
 select * from act
 select * from q

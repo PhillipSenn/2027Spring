@@ -10,19 +10,23 @@ act = new dbo.proc().usr('act.where_usr')
 		<table>
 			<thead>
 				<tr>
-					<th>Category</th>
+					<th class="text-end">Week</th>
 					<th>Group</th>
+					<th>Category</th>
 					<th>Assignment</th>
 					<th class="text-end">Earned</th>
 				</tr>
 			</thead>
 			<cfloop query="act">
 				<tr data-actid="#actid#">
-					<td>
-						#catname#
+					<td class="text-end">
+						#weekNo#
 					</td>
 					<td>
 						#grpname#
+					</td>
+					<td>
+						#catname#
 					</td>
 					<td>
 						<a href="#actlink##find('?', actlink) ? '&' : '?'#id=#request.usr.id#&actid=#actid#">#actname#</a>

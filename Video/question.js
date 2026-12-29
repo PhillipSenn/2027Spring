@@ -22,7 +22,10 @@ function allCorrectChosen() {
 }
 
 function syncSave() {
-	saveBtn.disabled = !allCorrectChosen()
+	var ready = allCorrectChosen()
+	saveBtn.disabled = !ready
+	saveBtn.classList.toggle("btn-outline", !ready)
+	saveBtn.classList.toggle("btn-solid", ready)
 	answers.forEach(function (input) {
 		var card = input.closest(".form-field-card")
 		input.classList.remove("theme-danger", "theme-success")

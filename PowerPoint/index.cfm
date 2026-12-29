@@ -93,7 +93,7 @@
 		location(request.home & "?id=" & request.usr.id, false);
 	}
 
-	// ---- The furthest slide this student has read, for the "Last page read" button ----
+	// ---- The furthest slide this student has read, so the sidebar can scroll to it ----
 	// (Asked after the merge above, so the slide on screen counts too)
 	lastRead = queryExecute("
 		SELECT MAX(q.qsort) AS lastPage
@@ -114,6 +114,7 @@
 	// viewed, so the slide with no later slide (the newest one) has no time yet. -1 means unknown.
 	timing = queryExecute("
 		SELECT q.qsort,
+			CASE WHEN p.poll_q IS NULL THEN 0 ELSE 1 END AS viewed,
 			ISNULL(DATEDIFF(second, p.polldate, LEAD(p.polldate) OVER (ORDER BY q.qsort)), -1) AS seconds
 		FROM q
 		LEFT JOIN (
@@ -136,9 +137,9 @@
 		}
 	}
 
-	// ---- Rushed the previous slide? Then hold the Next and Last page read buttons back ----
+	// ---- Rushed the previous slide? Then hold the Next button back ----
 	rushSeconds = 10; // Previous slide read for less than this counts as rushed
-	holdSeconds = 7; // How long the buttons stay hidden
+	holdSeconds = 7; // How long the Next button stays hidden
 	minSeconds = 7; // Sidebar times below this show in red
 	holdNext = false;
 	if (page GT 1) {
@@ -244,9 +245,9 @@
 		details { margin-top: 1.5rem; color: ##444; }
 		.slide-nav a, .slide-nav span { display: inline-block; padding: .5rem 1.25rem; border-radius: .3rem; text-decoration: none; background: ##217346; color: ##fff; }
 		.slide-nav span { background: ##aaa; }
-		.slide-nav a.next, .slide-nav a.resume { transition: opacity 1s ease-in; }
-		.slide-nav a.waiting { opacity: 0; pointer-events: none; } /* Next and Last page read are held back together */
-		.slide-nav a.resume { background: ##fff; color: ##217346; border: 1px solid ##217346; }
+		.slide-nav a.next { transition: opacity 1s ease-in; }
+		.slide-nav a.waiting { opacity: 0; pointer-events: none; } /* Next is held back */
+		.slide-nav a.prev { background: ##fff; color: ##217346; border: 1px solid ##217346; }
 	</style>
 <div class="slide-layout">
 <div class="card slide-card">
@@ -260,26 +261,26 @@
 	</cfif>
 	</div>
 	<div class="card-footer slide-nav">
-		<cfif page LT totalSlides>
-			<a class="next<cfif holdNext> waiting</cfif>"<cfif holdNext> aria-disabled="true" tabindex="-1"</cfif> href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#page + 1#" title="Go to slide #page + 1# of #totalSlides#">Next &raquo;</a>
-		<cfelseif q.recordCount>
-			<a class="next<cfif holdNext> waiting</cfif>"<cfif holdNext> aria-disabled="true" tabindex="-1"</cfif> href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#page#&amp;finish=1">Finish</a>
+		<cfif page GT 1>
+			<a class="prev" href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#page - 1#" title="Go to slide #page - 1# of #totalSlides#">&laquo; Prev</a>
 		<cfelse>
-			<span>Next &raquo;</span>
+			<span>&laquo; Prev</span>
 		</cfif>
-		<cfif NOT lastPage>
-			<span class="float-end" title="No pages read yet"><i class="bi bi-chevron-double-right" aria-hidden="true"></i></span><!--- Nothing recorded yet (no actid): greyed out --->
+		<cfif page LT totalSlides>
+			<a class="next float-end<cfif holdNext> waiting</cfif>"<cfif holdNext> aria-disabled="true" tabindex="-1"</cfif> href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#page + 1#" title="Go to slide #page + 1# of #totalSlides#" aria-label="Next slide (#page# of #totalSlides#)">#page# of #totalSlides# <i class="bi bi-chevron-double-right" aria-hidden="true"></i></a>
+		<cfelseif q.recordCount>
+			<a class="next float-end<cfif holdNext> waiting</cfif>"<cfif holdNext> aria-disabled="true" tabindex="-1"</cfif> href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#page#&amp;finish=1">#page# of #totalSlides# &middot; Finish</a>
 		<cfelse>
-			<a class="resume float-end<cfif holdNext> waiting</cfif>"<cfif holdNext> aria-disabled="true" tabindex="-1"</cfif> href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#lastPage#" title="Last page read: slide #lastPage# of #totalSlides#" aria-label="Last page read (#lastPage# of #totalSlides#)">#lastPage# of #totalSlides# <i class="bi bi-chevron-double-right" aria-hidden="true"></i></a>
+			<span class="float-end">#page# of #totalSlides# <i class="bi bi-chevron-double-right" aria-hidden="true"></i></span>
 		</cfif>
 	</div>
 </div>
 <cfif holdNext>
 		<noscript><style>.slide-nav a.waiting { opacity: 1; pointer-events: auto; }</style></noscript><!--- Without JavaScript nothing could ever re-enable it --->
 	<script>
-		// Previous slide was rushed: the buttons stay invisible and disabled for #holdSeconds# seconds, then fade in
+		// Previous slide was rushed: the Next button stays invisible and disabled for #holdSeconds# seconds, then fades in
 		setTimeout(function () {
-			document.querySelectorAll(".slide-nav a.waiting").forEach(function (a) { // Next and Last page read
+			document.querySelectorAll(".slide-nav a.waiting").forEach(function (a) { // Next
 				a.classList.remove("waiting");
 				a.removeAttribute("aria-disabled");
 				a.removeAttribute("tabindex");
@@ -300,7 +301,7 @@
 				<tbody>
 					<cfloop query="timing">
 						<tr<cfif timing.qsort EQ page> class="current"</cfif><cfif timing.qsort EQ lastPage> id="lastRead"</cfif>>
-							<td>#timing.qsort#</td>
+							<td><cfif timing.viewed><a href="?module=#module#&amp;id=#encodeForURL(request.usr.id)#&amp;actid=#val(form.actid)#&amp;page=#timing.qsort#" title="Go to slide #timing.qsort# of #totalSlides#">#timing.qsort#</a><cfelse>#timing.qsort#</cfif></td>
 							<td<cfif timing.seconds GTE 0 AND timing.seconds LT minSeconds> class="fg-danger"</cfif>><cfif timing.seconds GTE 0>#timing.seconds#</cfif></td>
 						</tr>
 					</cfloop>

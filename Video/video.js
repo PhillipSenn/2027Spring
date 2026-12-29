@@ -53,7 +53,7 @@ function syncPlayOverlay() {
 }
 
 function focusIsOnPlayer(node) {
-	var player = video.closest(".video-player")
+	var player = video.closest(".video-watch") || video.closest(".video-player")
 	return !!(node && player && player.contains(node))
 }
 

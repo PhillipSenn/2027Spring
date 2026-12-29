@@ -1,0 +1,5 @@
+.video-question .form-field-card.text-danger { color: #b02a37; }
+.video-question .form-field-card.text-success { color: #198754; }
+.video-question input.check {
+	border-radius: .2rem;
+}

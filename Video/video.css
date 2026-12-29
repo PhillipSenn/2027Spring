@@ -1,3 +1,13 @@
+.video-watch { display: block; }
+.video-watch.has-transcript {
+	display: flex;
+	align-items: stretch;
+	gap: 1rem;
+}
+.video-watch.has-transcript .video-player {
+	flex: 1 1 auto;
+	min-width: 0;
+}
 .video-player .video-stage { position: relative; }
 .video-player video { width: 100%; max-height: 75vh; background: #000; cursor: pointer; display: block; }
 .video-player .video-play-overlay {
@@ -34,3 +44,52 @@
 .video-player #videoSeek { display: none; width: 100%; overflow-x: scroll; overflow-y: hidden; }
 .video-player #videoSeek.is-ready { display: block; }
 .video-player .video-seek-track { width: 1600%; height: 1rem; }
+
+.video-transcript {
+	flex: 0 0 22rem;
+	width: 22rem;
+	max-width: 28rem;
+	position: relative;
+	min-height: 16rem;
+}
+.video-transcript .card {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+.video-transcript .card-header {
+	flex: 0 0 auto;
+	font-weight: 600;
+}
+.video-transcript-body {
+	flex: 1 1 auto;
+	overflow-y: auto;
+	padding-top: .75rem;
+	padding-bottom: .75rem;
+}
+.video-transcript-line {
+	padding: .4rem .35rem;
+	border-radius: .3rem;
+	line-height: 1.45;
+}
+.video-transcript-line:hover {
+	background: rgba(0, 0, 0, .05);
+}
+
+@media (max-width: 767.98px) {
+	.video-watch.has-transcript {
+		flex-direction: column;
+	}
+	.video-transcript {
+		flex: 0 0 auto;
+		width: 100%;
+		max-width: none;
+		min-height: 0;
+	}
+	.video-transcript .card {
+		position: static;
+		max-height: 18rem;
+	}
+}
