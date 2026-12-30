@@ -2359,6 +2359,19 @@ function simToggleHint(event) {
 	step.hintEl.hidden = !step.hintEl.hidden
 	step.hintBtn.setAttribute('aria-expanded', step.hintEl.hidden ? 'false' : 'true')
 	step.hintBtn.textContent = step.hintEl.hidden ? 'Hint' : 'Hide hint'
+	if (!step.hintEl.hidden) simRevealHint(step)
+}
+
+// Scrolls the instructions just far enough to show a newly opened hint.
+// A hint taller than the window is shown from its top.
+function simRevealHint(step) {
+	var content = lesson.panel.querySelector('.lesson-content')
+	var gap = 12
+	var viewTop = content.getBoundingClientRect().top
+	var viewBottom = viewTop + content.clientHeight
+	var below = step.el.getBoundingClientRect().bottom + gap - viewBottom
+	var above = step.hintEl.getBoundingClientRect().top - gap - viewTop
+	if (below > 0) content.scrollTop += Math.max(0, Math.min(below, above))
 }
 
 function simShowLesson() {
@@ -2383,7 +2396,11 @@ function simShowLesson() {
 		step.feedback.textContent = ''
 		if (step.hintBtn) {
 			step.hintBtn.hidden = !current
-			if (!current) step.hintEl.hidden = true
+			if (!current) {
+				step.hintEl.hidden = true
+				step.hintBtn.textContent = 'Hint'
+				step.hintBtn.setAttribute('aria-expanded', 'false')
+			}
 		}
 	}
 	lesson.finish.hidden = lesson.current >= 0
@@ -2396,30 +2413,40 @@ function simShowLesson() {
 	}
 }
 
+// Checks every step from the top after each change to the sheet. The first
+// step that fails becomes the current one, so undoing earlier work goes back
+// to that step. Credit already earned is kept.
 function simCheckSteps() {
 	if (!lesson.ready) return
-	while (lesson.current >= 0) {
-		var step = lesson.steps[lesson.current]
-		var passed = step.tests.length > 0
-		var message = ''
-		for (var i = 0; i < step.tests.length; i++) {
-			var result = simRunTest(step.tests[i])
+	var previous = lesson.current < 0 ? lesson.steps.length : lesson.current
+	var next = 0
+	var message = ''
+	var changed = false
+	for (; next < lesson.steps.length; next++) {
+		var tests = lesson.steps[next].tests
+		var passed = tests.length > 0
+		for (var i = 0; i < tests.length; i++) {
+			var result = simRunTest(tests[i])
 			if (result.pass) continue
 			passed = false
 			if (!message) message = result.message
 		}
-		if (!passed) {
-			step.feedback.textContent = message
-			return
-		}
-		step.done = true
-		if (!step.credited) {
+		if (!passed) break
+	}
+	for (var s = 0; s < lesson.steps.length; s++) {
+		var step = lesson.steps[s]
+		var done = s < next
+		if (step.done !== done) changed = true
+		step.done = done
+		if (done && !step.credited) {
 			step.credited = true
 			lesson.queue.push({ stepid: step.id, sheet: JSON.stringify(sim.values) })
 		}
-		simShowLesson()
-		simSaveNext()
 	}
+	if (changed) simShowLesson()
+	if (next < previous) simSetLessonOpen(true)
+	if (next < lesson.steps.length) lesson.steps[next].feedback.textContent = message
+	simSaveNext()
 }
 
 // An empty target cell fails quietly; a wrong entry explains what is expected.

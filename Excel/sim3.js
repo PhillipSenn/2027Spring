@@ -2375,6 +2375,19 @@ function simToggleHint(event) {
 	step.hintEl.hidden = !step.hintEl.hidden
 	step.hintBtn.setAttribute('aria-expanded', step.hintEl.hidden ? 'false' : 'true')
 	step.hintBtn.textContent = step.hintEl.hidden ? 'Hint' : 'Hide hint'
+	if (!step.hintEl.hidden) simRevealHint(step)
+}
+
+// Scrolls the instructions just far enough to show a newly opened hint.
+// A hint taller than the window is shown from its top.
+function simRevealHint(step) {
+	var content = lesson.panel.querySelector('.lesson-content')
+	var gap = 12
+	var viewTop = content.getBoundingClientRect().top
+	var viewBottom = viewTop + content.clientHeight
+	var below = step.el.getBoundingClientRect().bottom + gap - viewBottom
+	var above = step.hintEl.getBoundingClientRect().top - gap - viewTop
+	if (below > 0) content.scrollTop += Math.max(0, Math.min(below, above))
 }
 
 function simShowLesson() {
