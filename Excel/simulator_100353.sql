@@ -34,26 +34,26 @@ go
 
 alter table dbo.test drop constraint if exists ck_test_testtype
 alter table dbo.test add constraint ck_test_testtype
-check (testtype in ('number','text','formula','bold','align','font','format','sum','empty','absolute','next'))
+check (testtype in ('number','text','formula','bold','align','font','format','sum','empty','absolute','next','file','sheet','sheets','size','width','wrap','count'))
 go
 
 declare @actid int=100353
 declare @stepid int
-delete from ans where ansid in(
-	select ansid 
-	from ans 
-	join q on ans_q=qid
-	where q_act=@actid
-)
-delete from q where q_act=@actid
-insert into q(q_act,qname) values(@actid,'What if you don''t want to use relative?')
-declare @qid int=scope_identity()
-insert into ans(ans_q,ansname) values(@qid,'Most of the time you''ll want to use relative addressing,
-but every once in a while you''ll want a formula that uses the same cell reference when copied to another cell.')
-insert into ans(ans_q,ansname) values(@qid,'Marking items up is one example, where you have a single cell
-that determines how much to mark up every item over its cost.')
-insert into ans(ans_q,ansname) values(@qid,'Watch closely how <em>if you use relative addressing</em>,
-the markup becomes 0% when copy/pasted. Yikes.')
+--delete from ans where ansid in(
+--	select ansid 
+--	from ans 
+--	join q on ans_q=qid
+--	where q_act=@actid
+--)
+--delete from q where q_act=@actid
+--insert into q(q_act,qname) values(@actid,'What if you don''t want to use relative?')
+--declare @qid int=scope_identity()
+--insert into ans(ans_q,ansname) values(@qid,'Most of the time you''ll want to use relative addressing,
+--but every once in a while you''ll want a formula that uses the same cell reference when copied to another cell.')
+--insert into ans(ans_q,ansname) values(@qid,'Marking items up is one example, where you have a single cell
+--that determines how much to mark up every item over its cost.')
+--insert into ans(ans_q,ansname) values(@qid,'Watch closely how <em>if you use relative addressing</em>,
+--the markup becomes 0% when copy/pasted. Yikes.')
 
 delete from prefill where prefill_act=@actid
 

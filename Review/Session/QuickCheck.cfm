@@ -1,5 +1,5 @@
 <cfscript>
-param form.actid = 0
+param form.actid = 0;
 if (structKeyExists(form, 'qid')) {
 	new dbo.proc().usr('poll.merge_q_all', form.qid)
 }

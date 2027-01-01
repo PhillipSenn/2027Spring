@@ -1,7 +1,7 @@
 <cfscript>
-param form.actid = 0
-param form.qid = 0
-param form.ansid = ""
+param form.actid = 0;
+param form.qid = 0;
+param form.ansid = "";
 
 function questionHTML(raw) {
 	var html = encodeForHTML(raw & "")

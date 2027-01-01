@@ -37,10 +37,7 @@ var accSvgIcons = {
 		'<path d="M8 8l7 7M15 8l-7 7" stroke="#d13438" stroke-width="2"/>',
 	direct: '<rect x=".5" y="5" width="6" height="6" fill="#f3c0c2" stroke="#a4373a"/>' +
 		'<rect x="10.5" y="1.5" width="5" height="5" fill="#fff" stroke="#555"/><rect x="10.5" y="9.5" width="5" height="5" fill="#fff" stroke="#555"/>' +
-		'<path d="M6.5 8h2V4h2M8.5 8v4h2" fill="none" stroke="#2b6cb0" stroke-width="1.3"/>',
-	report: '<rect x="2.5" y=".5" width="11" height="15" fill="#fff" stroke="#555"/>' +
-		'<rect x="4.5" y="3" width="3" height="3" fill="#2b6cb0"/><rect x="8.5" y="9" width="3" height="3" fill="#c0504d"/>' +
-		'<path d="M7.5 4.5H10V9" fill="none" stroke="#555"/>'
+		'<path d="M6.5 8h2V4h2M8.5 8v4h2" fill="none" stroke="#2b6cb0" stroke-width="1.3"/>'
 }
 
 var accRibbon = [
@@ -72,8 +69,8 @@ var accRibbon = [
 		{ name: 'Records', items: [
 			{ label: 'Refresh All', icon: 'arrow-repeat', color: ACC_BLUE, action: 'refresh', when: 'sheet' },
 			{ stack: [
-				{ label: 'New', icon: 'plus-square', color: ACC_GOLD },
-				{ label: 'Save', icon: 'save', color: ACC_PURPLE },
+				{ label: 'New', icon: 'plus-square', color: ACC_GOLD, action: 'newRecord', when: 'canAdd' },
+				{ label: 'Save', icon: 'save', color: ACC_PURPLE, action: 'save', when: 'editable' },
 				{ label: 'Delete', icon: 'x-lg', color: ACC_RED }
 			] },
 			{ stack: [
@@ -184,18 +181,15 @@ var accRibbon = [
 	{ name: 'Help', groups: [
 		{ name: 'Help', items: [
 			{ label: 'Help', icon: 'question-circle', color: ACC_BLUE, action: 'help' },
-			{ label: 'Show Hints', icon: 'lightbulb', color: ACC_GOLD, action: 'toggleHints', when: 'hasPairs', on: 'hints' },
-			{ label: 'Start Over', icon: 'arrow-counterclockwise', color: ACC_RED, action: 'askRestart' }
+			{ label: 'Show Hints', icon: 'lightbulb', color: ACC_GOLD, action: 'toggleHints', when: 'hasPairs', on: 'hints' }
 		] }
 	] },
 	{ name: 'Relationship Design', context: 'rel', groups: [
 		{ name: 'Tools', items: [
 			{ label: 'Edit Relationships', icon: 'svg:editrel', action: 'editRelationships', when: 'canRelate' },
-			{ label: 'Clear Layout', icon: 'svg:clear', action: 'askClear', when: 'anyShown' },
-			{ label: 'Relationship Report', icon: 'svg:report', action: 'report', when: 'anyShown' }
+			{ label: 'Clear Layout', icon: 'svg:clear', action: 'askClear', when: 'anyShown' }
 		] },
 		{ name: 'Relationships', items: [
-			{ label: 'Add Tables', icon: 'svg:addtable', action: 'toggleAdd', on: 'addOpen' },
 			{ label: 'Hide Table', icon: 'eye-slash', color: ACC_BLUE, action: 'hideTable', when: 'tableSel' },
 			{ label: 'Direct Relationships', icon: 'svg:direct', action: 'showDirect', when: 'tableSel' },
 			{ label: 'All Relationships', icon: 'svg:rel', action: 'showAll', when: 'anyRel' }
@@ -247,7 +241,8 @@ var accMenus = {
 		{ label: 'First', icon: 'skip-start-fill', action: 'goRecord', arg: 'first' },
 		{ label: 'Previous', icon: 'caret-left-fill', action: 'goRecord', arg: 'prev' },
 		{ label: 'Next', icon: 'caret-right-fill', action: 'goRecord', arg: 'next' },
-		{ label: 'Last', icon: 'skip-end-fill', action: 'goRecord', arg: 'last' }
+		{ label: 'Last', icon: 'skip-end-fill', action: 'goRecord', arg: 'last' },
+		{ label: 'New', icon: 'plus-square', color: ACC_GOLD, action: 'newRecord', when: 'canAdd' }
 	],
 	select: [
 		{ label: 'Select', action: 'selectRecord' }
@@ -277,13 +272,14 @@ var acc = {
 	selField: null,
 	selRel: null,
 	navSel: null,
-	addSel: null,
 	hints: false,
-	addOpen: false,
 	tipClosed: false,
 	menu: null,
 	dialogs: [],
-	drag: null
+	drag: null,
+	graded: false,
+	creditQueue: [],
+	savingCredit: false
 }
 
 // ---------------------------------------------------------------------------
@@ -368,11 +364,12 @@ function accOrient(a, b) {
 	return rel
 }
 
-function accNotice(text) {
+function accNotice(text, isError) {
 	acc.notice.textContent = text
+	acc.notice.classList.toggle('error', !!isError)
 	acc.notice.hidden = false
 	clearTimeout(acc.noticeTimer)
-	acc.noticeTimer = setTimeout(accHideNotice, 3200)
+	acc.noticeTimer = setTimeout(accHideNotice, isError ? 6000 : 3200)
 }
 
 function accHideNotice() {
@@ -382,7 +379,7 @@ function accHideNotice() {
 function accLoadModel() {
 	var model = JSON.parse(acc.root.getAttribute('data-model') || '{}')
 	acc.database = model.database || 'Database1'
-	acc.user = model.user || ''
+	acc.home = model.home || '../'
 	acc.error = model.error || ''
 	var tables = model.tables || []
 	for (var i = 0; i < tables.length; i++) {
@@ -401,8 +398,48 @@ function accLoadModel() {
 	}
 	var pairs = model.pairs || []
 	for (var p = 0; p < pairs.length; p++) {
-		acc.pairs.push({ one: accEnd(pairs[p][0], pairs[p][1]), many: accEnd(pairs[p][2], pairs[p][3]) })
+		acc.pairs.push({ one: accEnd(pairs[p][0], pairs[p][1]), many: accEnd(pairs[p][2], pairs[p][3]), ansid: pairs[p][4] || 0 })
+		if (pairs[p][4]) acc.graded = true
+		// Relationships built on an earlier visit. Only the pair is saved.
+		if (pairs[p][5]) {
+			var pair = acc.pairs[acc.pairs.length - 1]
+			acc.rels.push({ id: acc.nextId++, one: pair.one, many: pair.many, enforce: true, cascadeUpdate: true, cascadeDelete: true, join: 1 })
+		}
 	}
+	// Students can type numbers into foreign key fields, and can edit and add
+	// records in lookup tables such as curriculum. The changes last until the
+	// page is reloaded, and Start Over puts the originals back.
+	for (i = 0; i < acc.tables.length; i++) {
+		t = acc.tables[i]
+		t.original = []
+		for (var r = 0; r < t.rows.length; r++) t.original.push(t.rows[r].slice())
+		var lookup = accIsLookup(t)
+		var any = false
+		for (j = 0; j < t.fields.length; j++) {
+			var f = t.fields[j]
+			if (f.pk || f.type === 'AutoNumber') f.editable = false
+			else if (lookup) f.editable = f.kind === 'text' || f.kind === 'number'
+			else f.editable = f.kind === 'number' && (acc.pairs.length ? !!accPairFor(t, f) : f.name.indexOf('_') >= 0)
+			if (f.editable) any = true
+		}
+		t.canAdd = lookup && any
+		t.editable = any && (t.canAdd || t.rows.length > 0)
+	}
+}
+
+// A table that others refer to, that refers to none itself, and whose
+// primary key is filled in automatically.
+function accIsLookup(t) {
+	var referred = false
+	for (var i = 0; i < acc.pairs.length; i++) {
+		if (acc.pairs[i].many.t === t) return false
+		if (acc.pairs[i].one.t === t) referred = true
+	}
+	if (!referred || acc.error || t.total > t.rows.length) return false
+	for (i = 0; i < t.fields.length; i++) {
+		if (t.fields[i].pk && t.fields[i].type !== 'AutoNumber') return false
+	}
+	return true
 }
 
 function accEnd(table, field) {
@@ -418,8 +455,6 @@ var accActions = {
 	openRelationships: accOpenRelationships,
 	editRelationships: accEditRelationships,
 	askClear: accAskClear,
-	report: accOpenReport,
-	toggleAdd: accToggleAdd,
 	hideTable: accHideSelected,
 	showDirect: accShowDirect,
 	showAll: accShowAll,
@@ -436,6 +471,7 @@ var accActions = {
 	refresh: accRefresh,
 	find: accFind,
 	goRecord: accGoRecord,
+	newRecord: accGoNewRecord,
 	selectRecord: accSelectRecord,
 	editRel: accOpenEdit,
 	deleteRel: accAskDelete,
@@ -449,6 +485,8 @@ var accActions = {
 var accChecks = {
 	tableDoc: function accIsTableDoc() { return !!acc.doc && !!acc.doc.table },
 	sheet: function accIsSheet() { return !!acc.doc && acc.doc.kind === 'sheet' && acc.doc.rows.length > 0 },
+	canAdd: function accCanAdd() { return !!acc.doc && acc.doc.kind === 'sheet' && acc.doc.table.canAdd },
+	editable: function accIsEditable() { return !!acc.doc && acc.doc.kind === 'sheet' && acc.doc.table.editable },
 	sorted: function accIsSorted() { return !!acc.doc && acc.doc.kind === 'sheet' && acc.doc.sortCol >= 0 },
 	hasPairs: function accHasPairs() { return acc.pairs.length > 0 },
 	canRelate: function accCanRelate() { return acc.tables.length > 1 },
@@ -567,11 +605,14 @@ function accBuildHeader() {
 	accIconButton('acc-quick', bar, 'arrow-counterclockwise', 'Undo').disabled = true
 	accIconButton('acc-quick', bar, 'arrow-clockwise', 'Redo').disabled = true
 	accEl('div', 'acc-caption', bar, acc.database + ' : Database- ' + acc.database + '.accdb (Access 2007 - 2016 file format) - Access')
-	accEl('span', 'acc-user', bar, acc.user)
 	var win = accEl('span', 'acc-winbtns', bar)
 	accIcon('dash-lg', accEl('span', '', win))
 	accIcon('square', accEl('span', '', win))
-	accIcon('x-lg', accEl('span', '', win))
+	var close = accEl('a', 'acc-close', win)
+	close.href = acc.home
+	close.title = 'Close Access'
+	close.setAttribute('aria-label', 'Close Access')
+	accIcon('x-lg', close)
 
 	var tabbar = accEl('div', 'acc-tabbar', acc.root)
 	acc.tabList = accEl('div', 'acc-tabs', tabbar)
@@ -733,7 +774,7 @@ function accBuildWork() {
 	acc.navList = accEl('div', 'acc-nav-list', acc.nav)
 	for (var i = 0; i < acc.tables.length; i++) {
 		var t = acc.tables[i]
-		t.navItem = accListItem(acc.navList, t, 'nav')
+		t.navItem = accListItem(acc.navList, t)
 	}
 	acc.navEmpty = accEl('div', 'acc-nav-empty', acc.navList, 'No matching tables.')
 	acc.navEmpty.hidden = acc.tables.length > 0
@@ -762,10 +803,9 @@ function accBuildWork() {
 	acc.notice.hidden = true
 }
 
-function accListItem(parent, t, list) {
+function accListItem(parent, t) {
 	var item = accButton('acc-nav-item', parent)
 	item.table = t
-	item.list = list
 	accIcon('svg:table', item)
 	accEl('span', '', item, t.name)
 	item.addEventListener('pointerdown', accListDown)
@@ -788,10 +828,14 @@ function accToggleNav() {
 	accSetNav(acc.nav.classList.contains('closed'))
 }
 
-function accToggleNavGroup(event) {
-	acc.navList.hidden = !acc.navList.hidden
-	acc.navGroupIcon.className = 'bi bi-chevron-double-' + (acc.navList.hidden ? 'down' : 'up')
-	event.currentTarget.setAttribute('aria-expanded', acc.navList.hidden ? 'false' : 'true')
+function accSetNavGroup(open) {
+	acc.navList.hidden = !open
+	acc.navGroupIcon.className = 'bi bi-chevron-double-' + (open ? 'up' : 'down')
+	acc.navGroupIcon.parentNode.setAttribute('aria-expanded', open ? 'true' : 'false')
+}
+
+function accToggleNavGroup() {
+	accSetNavGroup(acc.navList.hidden)
 }
 
 function accFilterNav() {
@@ -808,12 +852,7 @@ function accFilterNav() {
 function accSelectListItem(item) {
 	var items = item.parentNode.querySelectorAll('.acc-nav-item')
 	for (var i = 0; i < items.length; i++) items[i].classList.toggle('sel', items[i] === item)
-	if (item.list === 'nav') {
-		acc.navSel = item.table
-	} else {
-		acc.addSel = item.table
-		acc.addBtn.disabled = false
-	}
+	acc.navSel = item.table
 }
 
 function accListClick(event) {
@@ -821,9 +860,7 @@ function accListClick(event) {
 }
 
 function accListOpen(event) {
-	var item = event.currentTarget
-	if (item.list === 'nav') accOpenTable(item.table)
-	else accAddTable(item.table)
+	accOpenTable(event.currentTarget.table)
 }
 
 function accListKey(event) {
@@ -838,17 +875,13 @@ function accListMenu(event) {
 	var item = event.currentTarget
 	var t = item.table
 	accSelectListItem(item)
-	var entries = []
-	if (item.list === 'add') {
-		entries.push({ label: 'Add Selected Table', icon: 'svg:addtable', action: 'addTable', arg: t })
-	} else {
-		entries.push({ label: 'Open', icon: 'svg:table', action: 'openTable', arg: t })
-		entries.push({ label: 'Design View', icon: 'svg:design', action: 'designTable', arg: t })
-		entries.push({ label: 'Add to Relationships', icon: 'svg:rel', action: 'addTable', arg: t })
-		entries.push('-')
-		entries.push({ label: 'Import' }, { label: 'Export' }, '-', { label: 'Rename' }, { label: 'Delete' }, { label: 'Table Properties' })
-	}
-	accOpenMenu(entries, event.clientX, event.clientY)
+	accOpenMenu([
+		{ label: 'Open', icon: 'svg:table', action: 'openTable', arg: t },
+		{ label: 'Design View', icon: 'svg:design', action: 'designTable', arg: t },
+		{ label: 'Add to Relationships', icon: 'svg:rel', action: 'addTable', arg: t },
+		'-',
+		{ label: 'Import' }, { label: 'Export' }, '-', { label: 'Rename' }, { label: 'Delete' }, { label: 'Table Properties' }
+	], event.clientX, event.clientY)
 }
 
 // ---------------------------------------------------------------------------
@@ -881,10 +914,11 @@ function accNewDoc(id, kind, title, el) {
 }
 
 function accDocIcon(doc) {
-	return { rel: 'svg:rel', sheet: 'svg:table', design: 'svg:design', report: 'svg:report' }[doc.kind]
+	return { rel: 'svg:rel', sheet: 'svg:table', design: 'svg:design' }[doc.kind]
 }
 
 function accActivate(doc) {
+	accCommitCell()
 	accCloseMenu()
 	acc.doc = doc
 	for (var i = 0; i < acc.docs.length; i++) {
@@ -935,6 +969,7 @@ function accDocCloseClick(event) {
 function accCloseDoc(doc) {
 	var at = acc.docs.indexOf(doc)
 	if (at < 0) return
+	accCommitCell()
 	acc.docs.splice(at, 1)
 	doc.tab.remove()
 	if (doc.kind === 'rel') doc.el.hidden = true
@@ -973,11 +1008,9 @@ function accUpdateStatus() {
 			: acc.rels.length + (acc.rels.length === 1 ? ' relationship' : ' relationships')
 		accEl('span', '', acc.statusRight, count)
 	} else if (doc && doc.table) {
-		text = doc.kind === 'sheet' ? 'Datasheet View (read-only)' : 'Design view. F1 = Help.'
+		text = doc.kind === 'sheet' ? 'Datasheet View' + (doc.table.editable ? '' : ' (read-only)') : 'Design view. F1 = Help.'
 		accViewButton('sheet', 'svg:table', 'Datasheet View')
 		accViewButton('design', 'svg:design', 'Design View')
-	} else if (doc) {
-		text = 'Report View'
 	}
 	acc.statusText.textContent = text
 }
@@ -1020,27 +1053,13 @@ function accBuildRelDoc() {
 	acc.lines = accSvg('svg', { 'class': 'acc-lines' }, acc.canvas)
 	acc.joinLayer = accSvg('g', {}, acc.lines)
 	acc.rubber = accSvg('path', { 'class': 'acc-rubber' }, acc.lines)
-	acc.empty = accEl('div', 'acc-empty', acc.canvas, 'There are no tables in the Relationships window. Click Add Tables on the ribbon, or drag a table here from the Navigation Pane.')
+	acc.empty = accEl('div', 'acc-empty', acc.canvas, 'There are no tables in the Relationships window. Drag a table here from the Navigation Pane.')
 	acc.scroller.addEventListener('pointerdown', accCanvasDown)
 	acc.scroller.addEventListener('dblclick', accCanvasDblClick)
 	acc.scroller.addEventListener('contextmenu', accCanvasMenu)
 	acc.scroller.addEventListener('keydown', accCanvasKey)
 
 	for (var i = 0; i < acc.tables.length; i++) accBuildTable(acc.tables[i])
-
-	acc.addPane = accEl('div', 'acc-add', main)
-	acc.addPane.hidden = true
-	var head = accEl('div', 'acc-pane-head', acc.addPane)
-	accEl('span', '', head, 'Add Tables')
-	accIconButton('acc-iconbtn', head, 'x-lg', 'Close Add Tables', accToggleAdd)
-	var tabs = accEl('div', 'acc-add-tabs', acc.addPane)
-	accEl('span', 'active', tabs, 'Tables')
-	accEl('span', '', tabs, 'Queries')
-	accEl('span', '', tabs, 'Both')
-	var list = accEl('div', 'acc-nav-list', acc.addPane)
-	for (var j = 0; j < acc.tables.length; j++) accListItem(list, acc.tables[j], 'add')
-	acc.addBtn = accButton('acc-btn', accEl('div', 'acc-add-foot', acc.addPane), 'Add Selected Tables', accAddSelected)
-	acc.addBtn.disabled = true
 }
 
 function accBuildTable(t) {
@@ -1244,10 +1263,6 @@ function accAddTable(t) {
 	accChanged()
 }
 
-function accAddSelected() {
-	if (acc.addSel) accAddTable(acc.addSel)
-}
-
 function accHideTable(t) {
 	t.shown = false
 	t.el.hidden = true
@@ -1299,20 +1314,12 @@ function accClearLayout() {
 		acc.tables[i].el.hidden = true
 	}
 	accSelect(null)
-	accSetAdd(true)
+	// Tables come back from the Navigation Pane, so make sure it is showing.
+	accSetNav(true)
+	accSetNavGroup(true)
+	acc.navSearch.value = ''
+	accFilterNav()
 	accChanged()
-}
-
-function accSetAdd(open) {
-	acc.addOpen = open
-	acc.addPane.hidden = !open
-	accUpdateCommands()
-	accFitCanvas()
-}
-
-function accToggleAdd() {
-	accOpenRelationships()
-	accSetAdd(!acc.addOpen)
 }
 
 function accSelect(t, f, rel) {
@@ -1373,18 +1380,17 @@ function accDrawLine(r) {
 	var a2 = ax + ad * stub, b2 = bx + bd * stub
 	if (ad === bd) a2 = b2 = Math.max(ax, bx) + stub
 
-	var g = accSvg('g', { 'class': 'acc-join' + (r.enforce ? ' enforced' : '') + (r === acc.selRel ? ' sel' : '') }, acc.joinLayer)
+	// The 1 and infinity symbols are always drawn, whatever the checkbox says.
+	var g = accSvg('g', { 'class': 'acc-join enforced' + (r === acc.selRel ? ' sel' : '') }, acc.joinLayer)
 	g.rel = r
 	accSvg('path', { d: 'M' + a2 + ' ' + ay + 'L' + b2 + ' ' + by }, g)
 	accSvg('path', { 'class': 'stub', d: 'M' + ax + ' ' + ay + 'H' + a2 }, g)
 	accSvg('path', { 'class': 'stub', d: 'M' + bx + ' ' + by + 'H' + b2 }, g)
 	if (r.join === 2) accArrow(g, b2, by, -bd)
 	if (r.join === 3) accArrow(g, a2, ay, -ad)
-	if (r.enforce) {
-		accSvg('text', { x: ax + ad * 12, y: ay - 6 }, g).textContent = '1'
-		var oneToOne = r.many.f.pk
-		accSvg('text', { x: bx + bd * 12, y: by - (oneToOne ? 6 : 4), 'class': oneToOne ? '' : 'many' }, g).textContent = oneToOne ? '1' : '\u221E'
-	}
+	accSvg('text', { x: ax + ad * 12, y: ay - 6 }, g).textContent = '1'
+	var oneToOne = r.many.f.pk
+	accSvg('text', { x: bx + bd * 12, y: by - (oneToOne ? 6 : 4), 'class': oneToOne ? '' : 'many' }, g).textContent = oneToOne ? '1' : '\u221E'
 	accSvg('path', { 'class': 'hit', d: 'M' + ax + ' ' + ay + 'H' + a2 + 'L' + b2 + ' ' + by + 'H' + bx }, g)
 }
 
@@ -1559,8 +1565,15 @@ function accDragUp(event) {
 	}
 }
 
+// Only valid pairs reach the Edit Relationships dialog box.
 function accRelate(a, b) {
 	var rel = accOrient(a, b)
+	var wrong = accWhyWrong(rel)
+	if (wrong) {
+		accNotice(wrong, true)
+		return
+	}
+	accHideNotice()
 	var existing = accFindPair(acc.rels, rel)
 	if (existing) accOpenEdit(existing)
 	else accOpenEdit(null, rel)
@@ -1607,7 +1620,6 @@ function accCanvasMenu(event) {
 	} else {
 		accSelect(null)
 		entries = [
-			{ label: 'Add Tables...', icon: 'svg:addtable', action: 'toggleAdd' },
 			{ label: 'Show All', icon: 'svg:rel', action: 'showAll', when: 'anyRel' },
 			{ label: 'Save Layout', icon: 'save', color: ACC_PURPLE, action: 'save' },
 			'-',
@@ -1686,12 +1698,6 @@ function accUpdateTip() {
 	if (acc.error) text = acc.error + ' Records are not available.'
 	if (all) {
 		text = 'Well done! You created every relationship in the ' + acc.database + ' database.'
-		for (var i = 0; i < acc.rels.length; i++) {
-			if (!acc.rels[i].enforce) {
-				text += ' To enforce referential integrity, double-click a join line and check Enforce Referential Integrity.'
-				break
-			}
-		}
 		if (!acc.wasDone) acc.tipClosed = false
 	} else if (acc.hints) {
 		for (var p = 0; p < acc.pairs.length; p++) {
@@ -1746,7 +1752,10 @@ function accCloseDialog() {
 	var d = acc.dialogs.pop()
 	if (!d) return
 	d.back.remove()
-	if (d.focus && d.focus.isConnected && d.focus !== document.body) d.focus.focus({ preventScroll: true })
+	if (d.focus && d.focus.isConnected && d.focus !== document.body) {
+		d.focus.focus({ preventScroll: true })
+		if (d.focus.classList.contains('acc-cell')) d.focus.select()
+	}
 }
 
 function accDialogButton(parent, label, handler, primary) {
@@ -1804,20 +1813,35 @@ function accConfirm(question, detail, onOk) {
 }
 
 function accSave() {
-	accNotice('Saved. Your relationships stay here until you reload the page.')
+	if (!accCommitCell()) return
+	if (acc.graded && acc.doc && acc.doc.kind === 'sheet' && acc.doc.table.editable) {
+		accNotice('The changes you make to records stay here until you reload the page.')
+		return
+	}
+	accNotice(acc.graded ? 'Saved. Your relationships will be here when you come back.' : 'Saved. Your relationships stay here until you reload the page.')
 }
 
 function accAskRestart() {
-	accConfirm('Start over?', 'This removes every relationship you created and puts the tables back where they started.', accRestart)
+	// In an activity, starting over also erases the saved credit.
+	if (accActId()) {
+		accAskReset()
+		return
+	}
+	accConfirm('Start over?', 'This removes every relationship you created and puts the tables back where they started.' +
+		(acc.graded ? ' You keep any credit you have earned.' : ''), accRestart)
 }
 
 function accRestart() {
-	accCloseAll()
 	acc.rels = []
+	accCloseAll()
+	for (var i = 0; i < acc.tables.length; i++) {
+		var t = acc.tables[i]
+		t.rows = []
+		for (var r = 0; r < t.original.length; r++) t.rows.push(t.original[r].slice())
+	}
 	accStopLinking()
 	acc.tipClosed = false
 	acc.wasDone = false
-	accSetAdd(false)
 	accSelect(null)
 	acc.laidOut = false
 	accOpenRelationships()
@@ -1828,12 +1852,30 @@ function accHelp() {
 	var list = accEl('ol', '', d.content)
 	accEl('li', '', list, 'Find the primary key (marked with a key) in the primary table.')
 	accEl('li', '', list, 'Drag that field onto the matching foreign key field in the related table.')
-	accEl('li', '', list, 'In the Edit Relationships dialog box, check Enforce Referential Integrity to have Access keep the tables consistent.')
-	accEl('li', '', list, 'Click Create. A join line connects the two fields.')
+	accEl('li', '', list, 'In the Edit Relationships dialog box, Enforce Referential Integrity tells Access to keep the tables consistent.')
+	accEl('li', '', list, 'Click Create. A join line connects the two fields, with 1 on the primary side and \u221E on the many side.')
 	var more = accEl('ul', '', d.content)
 	accEl('li', '', more, 'Double-click a join line to edit it. Click it and press Delete to remove it.')
 	accEl('li', '', more, 'Drag a table by its title bar to move it.')
 	accEl('li', '', more, 'Double-click a table in the Navigation Pane to see its records.')
+	var lookups = []
+	for (var i = 0; i < acc.tables.length; i++) {
+		var t = acc.tables[i]
+		if (!t.editable) continue
+		if (t.canAdd) {
+			lookups.push(t.name)
+			continue
+		}
+		var names = []
+		for (var j = 0; j < t.fields.length; j++) {
+			if (t.fields[j].editable) names.push(t.fields[j].name)
+		}
+		accEl('li', '', more, 'In the ' + t.name + ' datasheet, you can type numbers in ' + names.join(' and ') + '.')
+	}
+	if (lookups.length) {
+		accEl('li', '', more, 'In the ' + lookups.join(' and ') + ' datasheet' + (lookups.length > 1 ? 's' : '') +
+			', you can edit records or type in the blank row at the bottom to add one.')
+	}
 }
 
 // Edit Relationships ------------------------------------------------------------
@@ -1851,7 +1893,9 @@ function accEditRelationships() {
 			}
 		}
 	}
-	accOpenEdit(null, null)
+	// With known relationships, the fields are chosen and checked first.
+	if (acc.pairs.length) accOpenNew()
+	else accOpenEdit(null, null)
 }
 
 function accSelectBox(parent, label) {
@@ -1915,7 +1959,7 @@ function accOpenEdit(existing, draft) {
 	d.f1 = accSelectBox(cells, 'Field in Table/Query')
 	d.f2 = accSelectBox(cells, 'Field in Related Table/Query')
 	accSetEditPair(rel.one, rel.many)
-	if (existing) {
+	if (existing || acc.pairs.length) {
 		d.t1.disabled = d.t2.disabled = d.f1.disabled = d.f2.disabled = true
 	}
 	d.t1.addEventListener('change', accEditTableChange)
@@ -1925,9 +1969,9 @@ function accOpenEdit(existing, draft) {
 
 	var checks = accEl('div', '', left)
 	checks.style.marginTop = '14px'
-	d.enforce = accCheck(checks, 'Enforce Referential Integrity', existing && existing.enforce)
-	d.cascadeUpdate = accCheck(checks, 'Cascade Update Related Fields', existing && existing.cascadeUpdate, true)
-	d.cascadeDelete = accCheck(checks, 'Cascade Delete Related Records', existing && existing.cascadeDelete, true)
+	d.enforce = accCheck(checks, 'Enforce Referential Integrity', existing ? existing.enforce : true)
+	d.cascadeUpdate = accCheck(checks, 'Cascade Update Related Fields', existing ? existing.cascadeUpdate : true, true)
+	d.cascadeDelete = accCheck(checks, 'Cascade Delete Related Records', existing ? existing.cascadeDelete : true, true)
 
 	var type = accEl('div', 'acc-reltype', left)
 	accEl('span', '', type, 'Relationship Type:')
@@ -2048,7 +2092,8 @@ function accAcceptEdit() {
 		accEditError(wrong)
 		return
 	}
-	if (enforce && accHasOrphans(rel)) {
+	// Known relationships can always be created, whatever data the tables hold.
+	if (enforce && !acc.pairs.length && accHasOrphans(rel)) {
 		accMessage(["Microsoft Access can't create this relationship and enforce referential integrity.",
 			"Data in the table '" + rel.many.t.name + "' violates referential integrity rules."], 'err')
 		return
@@ -2066,6 +2111,11 @@ function accAcceptEdit() {
 		acc.rels.push(rel)
 		accShowTable(rel.one.t)
 		accShowTable(rel.many.t)
+		var credited = accFindPair(acc.pairs, rel)
+		if (credited && credited.ansid) {
+			acc.creditQueue.push(credited.ansid)
+			accSaveCredit()
+		}
 	}
 	accCloseDialog()
 	accSelect(null, null, null)
@@ -2104,7 +2154,7 @@ function accAcceptJoin() {
 }
 
 function accOpenNew() {
-	var d = accDialog('Create New', accAcceptNew)
+	var d = accDialog('Create New')
 	acc.newDialog = d
 	var form = accEl('div', 'acc-form', d.body)
 	d.t1 = accFormSelect(form, 'Left Table Name:')
@@ -2116,8 +2166,13 @@ function accOpenNew() {
 	accFillFields(d.f1, d.t1)
 	accFillFields(d.f2, d.t2)
 	form.addEventListener('change', accNewChange)
+	d.feedback = accEl('div', 'acc-feedback', form)
+	d.feedback.setAttribute('role', 'alert')
+	accIcon('exclamation-circle-fill', d.feedback)
+	d.feedbackText = accEl('span', '', d.feedback)
+	d.feedback.hidden = true
 	var buttons = accEl('div', 'acc-buttons', d.body)
-	d.ok = accDialogButton(buttons, 'OK', accAcceptDialog, true)
+	d.ok = accDialogButton(buttons, 'OK', accAcceptNew, true)
 	d.ok.disabled = true
 	accDialogButton(buttons, 'Cancel', accCloseDialog)
 	d.t1.focus()
@@ -2134,13 +2189,101 @@ function accNewChange(event) {
 	if (event.target === d.t1) accFillFields(d.f1, d.t1)
 	if (event.target === d.t2) accFillFields(d.f2, d.t2)
 	d.ok.disabled = !(accPicked(d.t1, d.f1) && accPicked(d.t2, d.f2))
+	d.feedback.hidden = true
 }
 
 function accAcceptNew() {
 	var d = acc.newDialog
 	var a = accPicked(d.t1, d.f1), b = accPicked(d.t2, d.f2)
+	var wrong = a.t === b.t ? 'Choose fields from two different tables.' : accWhyWrong(accOrient(a, b))
+	if (wrong) {
+		d.feedbackText.textContent = wrong
+		d.feedback.hidden = false
+		return
+	}
 	accCloseDialog()
 	accRelate(a, b)
+}
+
+// Records credit for new relationships one at a time, so the first two
+// cannot create separate grade rows.
+function accSaveCredit() {
+	if (acc.savingCredit) return
+	if (acc.resetting) {
+		// A reset waits for the save in progress, then drops the rest.
+		acc.creditQueue = []
+		accSendReset()
+		return
+	}
+	if (!acc.creditQueue.length) return
+	acc.savingCredit = true
+	var form = { body: new URLSearchParams() }
+	form.body.set('id', app.id)
+	form.body.set('actid', app.actid)
+	form.body.set('ansid', acc.creditQueue[0])
+	fetch('../guess/merge_ans.cfm', form).then(text_done).then(accCreditSaved).catch(accCreditFailed)
+}
+
+function accCreditSaved(response) {
+	var text = String(response).trim()
+	var pct = parseFloat(text)
+	if (!text || isNaN(pct)) throw new Error('Unexpected response')
+	acc.creditQueue.shift()
+	acc.savingCredit = false
+	accShowEarned(pct)
+	accSaveCredit()
+}
+
+function accShowEarned(pct) {
+	var bar = $('.progress-bar')
+	bar.css('width', Math.min(100, pct) + '%')
+		.attr('aria-valuenow', pct)
+		.text(pct ? pct + '%' : '')
+		.toggleClass('bg-primary', pct < 100)
+		.toggleClass('bg-success', pct >= 100)
+}
+
+function accCreditFailed() {
+	acc.savingCredit = false
+	if (acc.resetting) {
+		accSaveCredit()
+		return
+	}
+	accConfirm('Your progress could not be saved.', 'Do you want to try again?', accSaveCredit)
+}
+
+// The actid on the URL, or the one the page found when the URL has none.
+function accActId() {
+	return parseInt(new URLSearchParams(location.search).get('actid'), 10) || app.actid || 0
+}
+
+function accAskReset() {
+	if (acc.resetting) return
+	accConfirm('Start over?', 'This removes every relationship you created and erases the credit you earned.', accReset)
+}
+
+function accReset() {
+	acc.resetting = true
+	accSaveCredit()
+}
+
+function accSendReset() {
+	var form = { body: new URLSearchParams() }
+	form.body.set('id', app.id)
+	fetch('../Grade/reset_act.cfm?actid=' + accActId(), form).then(text_done).then(accResetDone).catch(accResetFailed)
+}
+
+function accResetDone(response) {
+	if (String(response).trim() !== '0') throw new Error('Unexpected response')
+	acc.resetting = false
+	accShowEarned(0)
+	accHideNotice()
+	accRestart()
+}
+
+function accResetFailed() {
+	acc.resetting = false
+	accConfirm('This activity could not be started over.', 'Do you want to try again?', accReset)
 }
 
 function accAskDelete(rel) {
@@ -2196,6 +2339,7 @@ function accSetView(kind) {
 }
 
 function accBuildDoc(doc) {
+	accCommitCell()
 	doc.el.textContent = ''
 	doc.el.className = 'acc-doc' + (doc.kind === 'design' ? ' acc-design' : '')
 	if (doc.kind === 'design') accBuildDesign(doc)
@@ -2224,29 +2368,22 @@ function accBuildSheet(doc) {
 		doc.heads[i + 1].setAttribute('data-col', i)
 		if (doc.sortCol === i) accIcon(doc.sortDir > 0 ? 'arrow-up' : 'arrow-down', doc.heads[i + 1])
 	}
-	for (var r = 0; r < doc.rows.length; r++) {
-		var tr = accEl('tr', '', doc.body)
-		accEl('th', 'acc-rowsel', tr)
+	for (var r = 0; r < doc.rows.length; r++) accBuildRow(doc, doc.rows[r])
+	if (t.canAdd) {
+		accBuildNewRow(doc)
+	} else {
+		var fresh = accEl('tr', 'new', doc.body)
+		accEl('th', 'acc-rowsel', fresh, '*')
 		for (i = 0; i < t.fields.length; i++) {
-			var kind = t.fields[i].kind
-			var v = doc.rows[r][i]
-			if (kind === 'yesno') {
-				var box = accEl('input', '', accEl('td', 'mid', tr))
-				box.type = 'checkbox'
-				box.checked = v === '1'
-				box.disabled = true
-			} else {
-				accEl('td', kind === 'number' || kind === 'date' ? 'num' : '', tr, v)
-			}
+			accEl('td', t.fields[i].type === 'AutoNumber' ? 'num' : '', fresh, t.fields[i].type === 'AutoNumber' ? '(New)' : '')
 		}
-	}
-	var fresh = accEl('tr', 'new', doc.body)
-	accEl('th', 'acc-rowsel', fresh, '*')
-	for (i = 0; i < t.fields.length; i++) {
-		accEl('td', t.fields[i].type === 'AutoNumber' ? 'num' : '', fresh, t.fields[i].type === 'AutoNumber' ? '(New)' : '')
 	}
 	doc.body.parentNode.addEventListener('click', accSheetClick)
 	doc.body.parentNode.addEventListener('contextmenu', accSheetMenu)
+	doc.body.addEventListener('focusin', accCellFocus)
+	doc.body.addEventListener('focusout', accCellBlur)
+	doc.body.addEventListener('input', accCellInput)
+	doc.cellTab = null
 
 	var bar = accEl('div', 'acc-recbar', doc.el)
 	accEl('span', 'acc-recgap', bar, 'Record:')
@@ -2259,7 +2396,7 @@ function accBuildSheet(doc) {
 	doc.recNo.addEventListener('blur', accMarkCell)
 	doc.recNext = accRecButton(bar, 'caret-right-fill', 'Next record', 'next')
 	doc.recLast = accRecButton(bar, 'skip-end-fill', 'Last record', 'last')
-	accIconButton('acc-iconbtn', bar, 'caret-right', 'New (blank) record').disabled = true
+	accIconButton('acc-iconbtn', bar, 'caret-right', 'New (blank) record', accGoNewRecord).disabled = !t.canAdd
 	accEl('span', 'acc-recgap', bar, t.total > t.rows.length ? 'Showing ' + t.rows.length + ' of ' + t.total : 'No Filter').style.marginLeft = '12px'
 	doc.search = accEl('input', 'acc-recno', bar)
 	doc.search.style.width = '120px'
@@ -2269,6 +2406,116 @@ function accBuildSheet(doc) {
 	doc.search.addEventListener('keydown', accSearchKey)
 	doc.sheet = sheet
 	accMarkCell(doc)
+}
+
+// Builds one datasheet row. The blank row for a new record has isNew set.
+function accBuildRow(doc, record, isNew) {
+	var t = doc.table
+	var tr = accEl('tr', isNew ? 'new add' : '', doc.body)
+	accEl('th', 'acc-rowsel', tr, isNew ? '*' : '')
+	var hinted = false
+	for (var i = 0; i < t.fields.length; i++) {
+		var f = t.fields[i]
+		var kind = f.kind
+		var v = record[i]
+		if (kind === 'yesno') {
+			var box = accEl('input', '', accEl('td', 'mid', tr))
+			box.type = 'checkbox'
+			box.checked = v === '1'
+			box.disabled = true
+		} else if (f.editable) {
+			var cell = accEl('td', (kind === 'number' ? 'num' : 'txt') + ' edit', tr)
+			var holder = kind === 'number' ? cell : accEl('div', 'acc-fit', cell)
+			var input = accEl('input', 'acc-cell', holder)
+			input.type = 'text'
+			input.autocomplete = 'off'
+			input.size = 1
+			input.value = v
+			input.tabIndex = -1
+			input.doc = doc
+			input.record = record
+			input.col = i
+			input.isNew = !!isNew
+			if (kind === 'number') {
+				input.inputMode = 'numeric'
+				input.maxLength = 10
+			} else {
+				input.maxLength = f.type === 'Long Text' ? 1000 : 255
+				// Hidden copy of the text that gives the column its width.
+				input.sizer = accEl('span', '', holder)
+				input.sizer.setAttribute('aria-hidden', 'true')
+				if (isNew && !hinted) {
+					input.placeholder = 'New ' + t.name
+					hinted = true
+				}
+				accFitCell(input)
+			}
+			input.setAttribute('aria-label', f.name + (isNew ? ', new record' : ', record ' + (tr.sectionRowIndex + 1)))
+		} else if (isNew && f.type === 'AutoNumber') {
+			accEl('td', 'num', tr, '(New)')
+		} else {
+			accEl('td', kind === 'number' || kind === 'date' ? 'num' : '', tr, v)
+		}
+	}
+	return tr
+}
+
+function accBuildNewRow(doc) {
+	var record = []
+	for (var i = 0; i < doc.table.fields.length; i++) record.push('')
+	accBuildRow(doc, record, true)
+}
+
+function accFitCell(input) {
+	if (input.sizer) input.sizer.textContent = (input.value || input.placeholder) + ' '
+}
+
+function accNextId(t, col) {
+	var top = 0
+	for (var i = 0; i < t.rows.length; i++) top = Math.max(top, parseInt(t.rows[i][col], 10) || 0)
+	return String(top + 1)
+}
+
+// Shows the AutoNumber a new record will get once typing starts.
+function accPreviewId(input) {
+	if (!input.isNew) return
+	var t = input.doc.table
+	var cells = input.parentNode.closest('tr').cells
+	for (var i = 0; i < t.fields.length; i++) {
+		if (t.fields[i].type === 'AutoNumber') cells[i + 1].textContent = input.value.trim() ? accNextId(t, i) : '(New)'
+	}
+}
+
+function accAddRecord(input) {
+	var doc = input.doc
+	var t = doc.table
+	var tr = input.parentNode.closest('tr')
+	t.rows.push(input.record)
+	doc.rows.push(input.record)
+	tr.className = ''
+	tr.cells[0].textContent = ''
+	for (var i = 0; i < t.fields.length; i++) {
+		var f = t.fields[i]
+		var cell = tr.cells[i + 1]
+		if (f.type === 'AutoNumber') {
+			input.record[i] = accNextId(t, i)
+			cell.textContent = input.record[i]
+		}
+		var other = cell.querySelector('.acc-cell')
+		if (!other) continue
+		other.isNew = false
+		other.placeholder = ''
+		other.setAttribute('aria-label', f.name + ', record ' + doc.rows.length)
+		accFitCell(other)
+	}
+	accBuildNewRow(doc)
+	accMarkCell(doc)
+	accUpdateCommands()
+}
+
+// The last row the cursor can reach.
+function accLastRow(doc) {
+	return Math.max(0, doc.rows.length - (doc.table.canAdd ? 0 : 1))
 }
 
 function accRecButton(bar, icon, label, where) {
@@ -2283,13 +2530,20 @@ function accMarkCell(arg) {
 	var old = doc.el.querySelectorAll('.cur, .whole, .colsel')
 	for (var i = 0; i < old.length; i++) old[i].classList.remove('cur', 'whole', 'colsel')
 	var n = doc.rows.length
-	doc.row = accClamp(doc.row, 0, Math.max(0, n - 1))
-	doc.recNo.value = (n ? doc.row + 1 : 1) + ' of ' + Math.max(1, n)
+	doc.row = accClamp(doc.row, 0, accLastRow(doc))
+	doc.recNo.value = (doc.row + 1) + ' of ' + Math.max(1, n, doc.row + 1)
 	doc.recFirst.disabled = doc.recPrev.disabled = doc.row <= 0
-	doc.recNext.disabled = doc.recLast.disabled = doc.row >= n - 1
-	if (!n) return
+	doc.recNext.disabled = doc.row >= accLastRow(doc)
+	doc.recLast.disabled = doc.row >= n - 1
+	if (!n && !doc.table.canAdd) return
 	var tr = doc.body.rows[doc.row]
 	tr.classList.add('cur')
+	if (doc.table.editable) {
+		// Only one cell is a tab stop, so Tab can leave the datasheet.
+		if (doc.cellTab) doc.cellTab.tabIndex = -1
+		doc.cellTab = accCellInputAt(doc, doc.row, doc.col) || tr.querySelector('.acc-cell')
+		doc.cellTab.tabIndex = 0
+	}
 	if (doc.heads[doc.col + 1]) doc.heads[doc.col + 1].classList.add('cur')
 	if (doc.pick === 'row') {
 		tr.classList.add('whole')
@@ -2304,14 +2558,14 @@ function accMarkCell(arg) {
 function accPickCell(target) {
 	var doc = acc.doc
 	var cell = target.closest('td, th')
-	if (!cell || !doc.rows.length) return false
+	if (!cell || (!doc.rows.length && !doc.table.canAdd)) return false
 	var tr = cell.parentNode
 	if (tr.parentNode.tagName === 'THEAD') {
 		if (!cell.hasAttribute('data-col')) return false
 		doc.col = +cell.getAttribute('data-col')
 		doc.pick = 'col'
 	} else {
-		if (tr.classList.contains('new')) return false
+		if (tr.classList.contains('new') && !doc.table.canAdd) return false
 		doc.row = tr.sectionRowIndex
 		doc.pick = cell.cellIndex ? '' : 'row'
 		if (cell.cellIndex) doc.col = cell.cellIndex - 1
@@ -2321,10 +2575,15 @@ function accPickCell(target) {
 }
 
 function accSheetClick(event) {
+	// Leaving a cell with a refused value opens a message.
+	if (acc.cellEdit !== event.target) accCommitCell()
+	if (acc.dialogs.length) return
 	accPickCell(event.target)
 }
 
 function accSheetMenu(event) {
+	// Leave the browser's own menu for cutting, copying, and pasting.
+	if (event.target.classList.contains('acc-cell')) return
 	event.preventDefault()
 	if (!accPickCell(event.target)) return
 	accOpenMenu([
@@ -2341,16 +2600,208 @@ function accSheetMenu(event) {
 function accSheetKey(event) {
 	var doc = acc.doc
 	var dir = accArrows[event.key]
-	if (!dir || !doc.rows.length) return
+	if (event.target.classList.contains('acc-cell')) {
+		accCellKey(event)
+		return
+	}
+	if (!doc.rows.length && !doc.table.canAdd) return
+	var input = accCellInputAt(doc, doc.row, doc.col)
+	if (input && !event.ctrlKey && !event.metaKey && !event.altKey) {
+		var typed = event.key.length === 1 && (input.sizer || /^[0-9]$/.test(event.key))
+		if (typed || event.key === 'Enter' || event.key === 'F2') {
+			event.preventDefault()
+			accFocusCell(doc)
+			if (typed) {
+				acc.cellEdit = input
+				input.value = event.key
+				input.setSelectionRange(1, 1)
+				accFitCell(input)
+				accPreviewId(input)
+			}
+			return
+		}
+	}
+	if (!dir) return
 	event.preventDefault()
 	doc.pick = ''
 	doc.col = accClamp(doc.col + dir[0], 0, doc.table.fields.length - 1)
-	doc.row = accClamp(doc.row + dir[1], 0, doc.rows.length - 1)
+	doc.row = accClamp(doc.row + dir[1], 0, accLastRow(doc))
 	accMarkCell(doc)
+	accFocusCell(doc)
+}
+
+// Editable cells ----------------------------------------------------------------
+
+function accCellInputAt(doc, row, col) {
+	var tr = doc.body.rows[row]
+	var cell = tr && tr.cells[col + 1]
+	return cell ? cell.querySelector('.acc-cell') : null
+}
+
+// Puts the cursor in the current cell when it can be edited.
+function accFocusCell(doc) {
+	var input = accCellInputAt(doc, doc.row, doc.col)
+	if (input) {
+		accSelectCell(input)
+		input.focus({ preventScroll: true })
+		input.select()
+	} else if (document.activeElement !== doc.sheet) {
+		doc.sheet.focus({ preventScroll: true })
+	}
+}
+
+function accCellFocus(event) {
+	if (event.target.classList.contains('acc-cell')) accSelectCell(event.target)
+}
+
+function accSelectCell(input) {
+	var doc = input.doc
+	doc.row = input.closest('tr').sectionRowIndex
+	doc.col = input.col
+	doc.pick = ''
+	accMarkCell(doc)
+}
+
+function accCellInput(event) {
+	var input = event.target
+	if (!input.classList.contains('acc-cell')) return
+	acc.cellEdit = input
+	if (input.sizer) {
+		accFitCell(input)
+	} else {
+		var digits = input.value.replace(/[^0-9]/g, '')
+		if (digits !== input.value) {
+			var at = input.value.substring(0, input.selectionStart).replace(/[^0-9]/g, '').length
+			input.value = digits
+			input.setSelectionRange(at, at)
+		}
+	}
+	accPreviewId(input)
+}
+
+function accShowCell(input) {
+	input.value = input.record[input.col]
+	accFitCell(input)
+	accPreviewId(input)
+}
+
+function accCellBlur(event) {
+	if (event.target.classList.contains('acc-cell')) accCommitCell(event.target)
+}
+
+// Stores what was typed in a cell. Returns false when the value is refused.
+function accCommitCell(input) {
+	input = input || acc.cellEdit
+	if (!input || !input.isConnected) return true
+	if (acc.cellEdit === input) acc.cellEdit = null
+	var doc = input.doc
+	var t = doc.table
+	var f = t.fields[input.col]
+	var old = input.record[input.col]
+	var v = input.value
+	if (v === old) return true
+	v = v.trim()
+	if (input.isNew && v === '') {
+		accShowCell(input)
+		return true
+	}
+	if (f.kind === 'number' && v !== '') v = String(parseInt(v, 10))
+	var problem = accCellProblem(t, f, v)
+	if (problem) {
+		accShowCell(input)
+		accMessage(problem, 'err').focus = input
+		return false
+	}
+	input.record[input.col] = v
+	input.value = v
+	accFitCell(input)
+	if (input.isNew) accAddRecord(input)
+	return true
+}
+
+function accCellProblem(t, f, v) {
+	if (v === '') return f.required ? ["You must enter a value in the '" + t.name + '.' + f.name + "' field."] : null
+	if (f.kind === 'number' && +v > 2147483647) return ["The value you entered isn't valid for this field.", 'Enter a smaller whole number.']
+	for (var i = 0; i < acc.rels.length; i++) {
+		var r = acc.rels[i]
+		var one = r.one.t
+		if (!r.enforce || r.many.t !== t || r.many.f !== f) continue
+		// Only check against a table whose records are all here.
+		if ((!one.rows.length && !one.canAdd) || one.total > one.rows.length) continue
+		var found = false
+		for (var j = 0; j < one.rows.length && !found; j++) found = one.rows[j][r.one.f.col] === v
+		if (!found) {
+			return ["You cannot add or change a record because a related record is required in table '" + one.name + "'.",
+				'Enter a ' + r.one.f.name + ' that exists in the ' + one.name + ' table.']
+		}
+	}
+	return null
+}
+
+// The next or previous editable cell, reading across and then down.
+function accNextCell(input, step) {
+	var cells = Array.prototype.slice.call(input.doc.body.querySelectorAll('.acc-cell'))
+	return cells[cells.indexOf(input) + step] || null
+}
+
+function accCellKey(event) {
+	var input = event.target
+	var doc = input.doc
+	var key = event.key
+	var dir = accArrows[key]
+	var next
+	if (key === 'Escape') {
+		accShowCell(input)
+		input.select()
+		return
+	}
+	if (key === 'Enter' || key === 'Tab') {
+		if (!accCommitCell(input)) {
+			event.preventDefault()
+			event.stopPropagation()
+			return
+		}
+		next = accNextCell(input, event.shiftKey ? -1 : 1)
+		if (key === 'Tab' && !next) return
+		event.preventDefault()
+		if (next) {
+			accSelectCell(next)
+			next.focus()
+			next.select()
+		} else {
+			input.select()
+		}
+		return
+	}
+	if (!dir) return
+	if (dir[0] && !event.shiftKey) {
+		// Left and right move through the text before leaving the cell.
+		var len = input.value.length
+		var whole = input.selectionStart === 0 && input.selectionEnd === len
+		var edge = dir[0] < 0 ? 0 : len
+		if (!whole && (input.selectionStart !== edge || input.selectionEnd !== edge)) return
+	} else if (dir[0]) {
+		return
+	}
+	event.preventDefault()
+	if (!accCommitCell(input)) return
+	accSelectCell(input)
+	doc.col = accClamp(doc.col + dir[0], 0, doc.table.fields.length - 1)
+	doc.row = accClamp(doc.row + dir[1], 0, accLastRow(doc))
+	accMarkCell(doc)
+	accFocusCell(doc)
+}
+
+function accGoNewRecord() {
+	var doc = acc.doc
+	if (!accCommitCell()) return
+	accSelectCell(doc.body.rows[doc.rows.length].querySelector('.acc-cell'))
+	accFocusCell(doc)
 }
 
 function accGoRecord(where) {
 	var doc = acc.doc
+	if (!accCommitCell()) return
 	if (where === 'first') doc.row = 0
 	if (where === 'prev') doc.row--
 	if (where === 'next') doc.row++
@@ -2417,6 +2868,7 @@ function accSortNone() { accSort(0) }
 
 function accSort(dir) {
 	var doc = acc.doc
+	accCommitCell()
 	doc.rows = doc.table.rows.slice()
 	doc.sortCol = dir ? doc.col : -1
 	doc.sortDir = dir || 1
@@ -2497,41 +2949,6 @@ function accShowProps(doc) {
 		accEl('td', '', tr, props[i][0])
 		accEl('td', '', tr, props[i][1])
 	}
-}
-
-// ---------------------------------------------------------------------------
-// Relationship report
-// ---------------------------------------------------------------------------
-
-function accOpenReport() {
-	var old = accFindDoc('report')
-	if (old) accCloseDoc(old)
-	var el = accEl('div', 'acc-doc acc-report')
-	var page = accEl('div', 'acc-page', el)
-	accEl('h2', '', page, 'Relationships for ' + acc.database)
-	accEl('div', 'acc-page-date', page, new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }))
-	if (!acc.rels.length) accEl('p', '', page, 'No relationships have been created yet.')
-	for (var i = 0; i < acc.rels.length; i++) {
-		var r = acc.rels[i]
-		accEl('h3', '', page, r.one.t.name + r.many.t.name)
-		var attrs = [r.enforce ? 'Enforced' : 'Not Enforced']
-		if (r.cascadeUpdate) attrs.push('Cascade Updates')
-		if (r.cascadeDelete) attrs.push('Cascade Deletes')
-		var joins = ['', 'Inner Join', 'Left Outer Join', 'Right Outer Join']
-		var rows = [
-			[r.one.t.name, r.one.f.name],
-			[r.many.t.name, r.many.f.name],
-			['Attributes:', attrs.join(', ')],
-			['RelationshipType:', accRelType(r)],
-			['Join Type:', joins[r.join]]
-		]
-		var dl = accEl('dl', '', page)
-		for (var j = 0; j < rows.length; j++) {
-			accEl('dt', '', dl, rows[j][0])
-			accEl('dd', '', dl, rows[j][1])
-		}
-	}
-	accActivate(accNewDoc('report', 'report', 'Relationships for ' + acc.database, el))
 }
 
 // ---------------------------------------------------------------------------

@@ -39,7 +39,7 @@ go
 --                     Replaces any earlier test of that cell's contents.
 alter table dbo.test drop constraint if exists ck_test_testtype
 alter table dbo.test add constraint ck_test_testtype
-check (testtype in ('number','text','formula','bold','align','font','format','sum','empty','absolute','next'))
+check (testtype in ('number','text','formula','bold','align','font','format','sum','empty','absolute','next','file','sheet','sheets','size','width','wrap','count'))
 go
 
 -- Exercise for activity 100352 (Copy/Paste).
@@ -54,14 +54,14 @@ delete from ans where ansid in(
 	where q_act=@actid
 )
 delete from q where q_act=@actid
-insert into q(q_act,qname) values(@actid,'How does copy/paste work in Excel?')
-declare @qid int=scope_identity()
-insert into ans(ans_q,ansname) values(@qid,'Think of formulas as relative to where they are.')
-insert into ans(ans_q,ansname) values(@qid,'A formula that uses B1:B8 will change to C1:C8 when 
-copied from column B to column C.')
-insert into ans(ans_q,ansname) values(@qid,'This one feature is essential to work with spreadsheets.')
+--insert into q(q_act,qname) values(@actid,'How does copy/paste work in Excel?')
+--declare @qid int=scope_identity()
+--insert into ans(ans_q,ansname) values(@qid,'Think of formulas as relative to where they are.')
+--insert into ans(ans_q,ansname) values(@qid,'A formula that uses B1:B8 will change to C1:C8 when 
+--copied from column B to column C.')
+--insert into ans(ans_q,ansname) values(@qid,'This one feature is essential to work with spreadsheets.')
 
-select * from q
+--select * from q
 delete from prefill where prefill_act=@actid
 
 insert into prefill(prefill_act,prefillcell,prefillvalue) values

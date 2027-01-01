@@ -332,10 +332,77 @@ select @gradeid,ansid,getdate()
 from @picked
 go
 
+create or alter proc guess.merge_ans
+(@id uniqueidentifier
+,@ansid int
+) as
+declare @usrid int=(select usrid from usr where id=@id)
+declare @qid int=(select ans_q from ans where ansid=@ansid)
+declare @actid int=(select q_act from q where qid=@qid)
+declare @gradeid int=(select gradeid from grade where grade_usr=@usrid and grade_act=@actid)
+if @gradeid is null begin
+	insert into grade(grade_usr,grade_act) values(@usrid,@actid)
+	select @gradeid=scope_identity()
+end
+declare @guessid int=(
+	select guessid 
+	from guess 
+	join grade on guess_grade=gradeid and grade_usr=@usrid
+	where guess_ans=@ansid
+)
+if @guessid is null begin
+	insert into guess(guess_grade,guess_ans) values(@gradeid,@ansid)
+	select @guessid = scope_identity()
+end
+update guess set
+ guessdate=getdate()
+where guessid=@guessid
+declare @possible int=(
+	select count(*)
+	from ans
+	join q on ans_q=qid
+	where q_act=@actid
+	and ansname like '%[_]%' -- Enclosing it in square brackets ([_]) tells SQL Server to match a literal underscore.
+)
+declare @answered int=(
+	select count(*)
+	from guess
+	join grade on guess_grade=gradeid and grade_usr=@usrid
+	join ans on guess_ans=ansid
+	join q on ans_q=qid
+	where q_act=@actid
+)
+update grade set
+ earned=100.0 * @answered/@possible
+where gradeid=@gradeid
+select earned 
+from grade
+where gradeid=@gradeid
+go
+exec guess.merge_ans '04DE2818-108C-4C21-B9AE-039B6D87708F',2462
+
+select * from usr
+select * from ans order by ansid desc
+select * from guess
+order by guessid desc
+
+create or alter proc grade.reset_act
+(@id uniqueidentifier
+,@actid int
+) as
+declare @usrid int=(select usrid from usr where id=@id)
+declare @gradeid int=(select gradeid from grade where grade_usr=@usrid and grade_act=@actid)
+delete from guess where guess_grade=@gradeid
+delete from poll  where poll_grade =@gradeid
+delete from grade where gradeid    =@gradeid
+go
+
+
 /*
 select * from act
 select * from q
 select * from ans
+select * from guess
 */
 
 select * from usr

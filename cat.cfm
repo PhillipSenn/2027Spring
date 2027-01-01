@@ -1,5 +1,5 @@
 <cfscript>
-param url.catid = 0
+param url.catid = 0;
 form.actid = 0
 catid = val(url.catid)
 cat = queryExecute("

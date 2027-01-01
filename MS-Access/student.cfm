@@ -6,7 +6,6 @@
 // An activity with no q rows shows every table in the datasource.
 
 request.container = "container-fluid";
-request.progress.bar = false;
 param form.actid = 0;
 
 accFile = getFileFromPath(getCurrentTemplatePath());
@@ -70,9 +69,26 @@ if (!val(form.actid)) {
 
 // Tables and fields chosen for this activity.
 accWanted = [];
+accAnsIds = {};
+accBuilt = {};
 if (val(form.actid)) {
+	// Relationships this student has already built.
+	accGuesses = queryExecute("
+		SELECT guess.guess_ans
+		FROM guess
+		JOIN grade ON grade.gradeid = guess.guess_grade
+		JOIN usr ON usr.usrid = grade.grade_usr
+		WHERE usr.id = :id AND grade.grade_act = :actid
+	", {
+		id: { value: request.usr.id, cfsqltype: "cf_sql_varchar" },
+		actid: { value: int(val(form.actid)), cfsqltype: "cf_sql_integer" }
+	});
+	for (accR = 1; accR <= accGuesses.recordCount; accR++) {
+		accBuilt[accText(accGuesses, "guess_ans", accR)] = true;
+	}
+
 	accDef = queryExecute("
-		SELECT q.qid, q.qname, ans.ansname
+		SELECT q.qid, q.qname, ans.ansid, ans.ansname
 		FROM q
 		LEFT JOIN ans ON ans.ans_q = q.qid
 		WHERE q.q_act = :actid
@@ -89,7 +105,11 @@ if (val(form.actid)) {
 			accLastQ = accDef.qid[accR];
 		}
 		accFieldName = trim(accText(accDef, "ansname", accR));
-		if (len(accFieldName)) arrayAppend(accWanted[arrayLen(accWanted)].fields, accFieldName);
+		if (len(accFieldName)) {
+			arrayAppend(accWanted[arrayLen(accWanted)].fields, accFieldName);
+			// guess.merge_ans gives credit for fields with an underscore in the name.
+			if (find("_", accFieldName)) accAnsIds[accName & "." & accFieldName] = int(accDef.ansid[accR]);
+		}
 	}
 }
 
@@ -250,6 +270,7 @@ function accAddPair(required string oneTable, required string oneField, required
 	var one = 0;
 	var many = 0;
 	var id = "";
+	var ansid = 0;
 	if (!structKeyExists(variables.accTableAt, arguments.oneTable) || !structKeyExists(variables.accTableAt, arguments.manyTable)) return;
 	if (arguments.oneTable == arguments.manyTable) return;
 	one = variables.accTables[variables.accTableAt[arguments.oneTable]];
@@ -258,8 +279,10 @@ function accAddPair(required string oneTable, required string oneField, required
 	id = many.name & "." & arguments.manyField;
 	if (structKeyExists(variables.accPaired, id)) return;
 	variables.accPaired[id] = true;
+	if (structKeyExists(variables.accAnsIds, id)) ansid = variables.accAnsIds[id];
 	arrayAppend(variables.accPairs, "[" & accJSON(one.name) & "," & accJSON(one.fields[one.at[arguments.oneField]].name)
-		& "," & accJSON(many.name) & "," & accJSON(many.fields[many.at[arguments.manyField]].name) & "]");
+		& "," & accJSON(many.name) & "," & accJSON(many.fields[many.at[arguments.manyField]].name) & "," & ansid
+		& "," & (ansid && structKeyExists(variables.accBuilt, ansid) ? "true" : "false") & "]");
 }
 
 for (accFk in accForeign) accAddPair(accFk[1], accFk[2], accFk[3], accFk[4]);
@@ -293,9 +316,8 @@ for (accTable in accTables) {
 		& ',"total":' & int(accTable.total)
 		& ',"rows":' & accTable.rows & "}");
 }
-accUser = structKeyExists(request.usr, "firstname") ? accText(request.usr, "firstname", 1) : "";
 accData = '{"database":' & accJSON(accDatasource)
-	& ',"user":' & accJSON(accUser)
+	& ',"home":' & accJSON(request.home & "?id=" & request.usr.id)
 	& ',"error":' & accJSON(accError)
 	& ',"tables":[' & arrayToList(accOut, ",") & "]"
 	& ',"pairs":[' & arrayToList(accPairs, ",") & "]}";

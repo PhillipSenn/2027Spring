@@ -1,6 +1,6 @@
 <cfscript>
 request.title = "Video"
-param form.actid = 0
+param form.actid = 0;
 videoSrc = ""
 transcriptText = ""
 transcriptLines = []
@@ -57,7 +57,7 @@ function transcriptLinesFrom(raw) {
 				arrayAppend(lines, trim(reReplace(buf, "\s+", " ", "all")))
 			}
 			buf = ""
-			continue
+			continue;
 		}
 		buf &= ch
 		endAt = sentenceEndAt(text, i)

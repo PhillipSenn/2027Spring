@@ -1,6 +1,6 @@
 <cfscript>
 request.container = "container-fluid"
-param form.actid = 0
+param form.actid = 0;
 
 // Returns a column as a string, treating NULL as "".
 function simText(row, column) {

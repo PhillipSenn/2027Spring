@@ -1,6 +1,6 @@
 <cfscript>
 request.container = "container-fluid"
-param form.actid = 0
+param form.actid = 0;
 
 // Returns a column as a string, treating NULL as "".
 function simText(row, column) {
@@ -62,16 +62,42 @@ if (val(form.actid)) {
 		prefillRows = queryNew("prefillcell")
 	}
 	startFormats = []
+	namedSheets = {}
+	namedOrder = []
 	for (row in prefillRows) {
-		cell = uCase(trim(simText(row, "prefillcell")))
-		if (reFind("^[A-Z][1-9][0-9]{0,3}$", cell)) {
-			arrayAppend(startCells, simJSONString(cell) & ":" & simJSONString(simText(row, "prefillvalue")))
-			// prefillformat is added by Excel/simulator_100353.sql.
-			cellFormat = simText(row, "prefillformat")
-			if (len(cellFormat)) arrayAppend(startFormats, simJSONString(cell) & ":" & simJSONString(cellFormat))
+		cell = trim(simText(row, "prefillcell"))
+		bang = find("!", cell)
+		sheetName = ""
+		address = uCase(cell)
+		if (bang) {
+			sheetName = trim(left(cell, bang - 1))
+			address = uCase(trim(mid(cell, bang + 1, len(cell))))
+		}
+		if (reFind("^[A-Z][1-9][0-9]{0,3}$", address)) {
+			valueJSON = simJSONString(simText(row, "prefillvalue"))
+			if (!len(sheetName)) {
+				arrayAppend(startCells, simJSONString(address) & ":" & valueJSON)
+				// prefillformat is added by Excel/simulator_100353.sql.
+				cellFormat = simText(row, "prefillformat")
+				if (len(cellFormat)) arrayAppend(startFormats, simJSONString(address) & ":" & simJSONString(cellFormat))
+			} else {
+				if (!structKeyExists(namedSheets, sheetName)) {
+					namedSheets[sheetName] = []
+					arrayAppend(namedOrder, sheetName)
+				}
+				arrayAppend(namedSheets[sheetName], simJSONString(address) & ":" & valueJSON)
+			}
 		}
 	}
 	if (arrayLen(startFormats)) arrayAppend(startCells, '"_prefill":{' & arrayToList(startFormats, ",") & "}")
+	if (arrayLen(namedOrder)) {
+		namedJSON = []
+		for (i = 1; i <= arrayLen(namedOrder); i++) {
+			sheetName = namedOrder[i]
+			arrayAppend(namedJSON, simJSONString(sheetName) & ":{" & arrayToList(namedSheets[sheetName], ",") & "}")
+		}
+		arrayAppend(startCells, '"_named":{' & arrayToList(namedJSON, ",") & "}")
+	}
 }
 startSheet = "{" & arrayToList(startCells, ",") & "}"
 

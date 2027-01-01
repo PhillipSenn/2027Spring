@@ -1,5 +1,5 @@
 <cfscript>
-param url.grpid = 0
+param url.grpid = 0;
 form.actid = 0
 grpid = val(url.grpid)
 grp = queryExecute("

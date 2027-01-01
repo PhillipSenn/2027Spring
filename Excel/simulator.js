@@ -50,7 +50,7 @@ var simFileMenu = [
 	{ label: 'Create a Copy', icon: 'copy', menu: ['Create a copy online', 'Download a Copy'] },
 	{ label: 'Export', icon: 'box-arrow-up-right', menu: ['Download as PDF', 'Download as CSV UTF-8', 'Download as CSV', 'Download as ODS'] },
 	{ label: 'Print', icon: 'printer', menu: ['Print'] },
-	{ label: 'Rename', icon: 'input-cursor-text' },
+	{ label: 'Rename', icon: 'input-cursor-text', action: 'renameFile' },
 	{ label: 'Move File', icon: 'folder-symlink' },
 	{ label: 'Info', icon: 'info-circle', menu: ['Version History', 'Protect Workbook', 'Always open read-only'] },
 	{ label: 'Options', icon: 'gear', menu: ['Regional Settings', 'Calculation Options'] }
@@ -81,7 +81,16 @@ var simRibbon = [
 					{ label: 'Calibri (Body)', box: 104, show: 'font', menu: simFontMenu(['#Theme Fonts', 'Calibri Light (Headings)', 'Calibri (Body)',
 						'#All Fonts', 'Aptos', 'Arial', 'Calibri', 'Cambria', 'Candara', 'Consolas', 'Constantia', 'Corbel',
 						'Courier New', 'Georgia', 'Segoe UI', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana']) },
-					{ label: '11', box: 44, menu: ['8', '9', '10', '11', '12', '14', '16', '18', '20', '22', '24', '26', '28', '36', '48', '72'] },
+					{ label: '11', box: 44, show: 'size', menu: [
+						{ label: '8', action: 'fontSize', arg: '8' }, { label: '9', action: 'fontSize', arg: '9' },
+						{ label: '10', action: 'fontSize', arg: '10' }, { label: '11', action: 'fontSize', arg: '11' },
+						{ label: '12', action: 'fontSize', arg: '12' }, { label: '14', action: 'fontSize', arg: '14' },
+						{ label: '16', action: 'fontSize', arg: '16' }, { label: '18', action: 'fontSize', arg: '18' },
+						{ label: '20', action: 'fontSize', arg: '20' }, { label: '22', action: 'fontSize', arg: '22' },
+						{ label: '24', action: 'fontSize', arg: '24' }, { label: '26', action: 'fontSize', arg: '26' },
+						{ label: '28', action: 'fontSize', arg: '28' }, { label: '36', action: 'fontSize', arg: '36' },
+						{ label: '48', action: 'fontSize', arg: '48' }, { label: '72', action: 'fontSize', arg: '72' }
+					] },
 					{ label: 'Increase Font Size', icon: '=A\u2191', iconOnly: true },
 					{ label: 'Decrease Font Size', icon: '=A\u2193', iconOnly: true }
 				],
@@ -129,7 +138,7 @@ var simRibbon = [
 				]
 			] },
 			{ stack: [
-				{ label: 'Wrap Text', icon: 'text-wrap', color: '#0f6cbd' },
+				{ label: 'Wrap Text', icon: 'text-wrap', color: '#0f6cbd', action: 'toggleWrap' },
 				{ label: 'Merge & Center', icon: 'arrows-collapse', color: '#0f6cbd', menu: [
 					'Merge & Center', 'Merge Across', 'Merge Cells', 'Unmerge Cells'
 				] }
@@ -184,17 +193,17 @@ var simRibbon = [
 		{ name: 'Cells', items: [
 			{ label: 'Insert', icon: 'plus-square', color: '#107c41', menu: [
 				{ label: 'Insert Cells', icon: 'plus-square', menu: ['Insert Cells & Shift Right', 'Insert Cells & Shift Down'] },
-				'Insert Sheet Rows', 'Insert Sheet Columns', 'Insert Sheet'
+				'Insert Sheet Rows', 'Insert Sheet Columns', { label: 'Insert Sheet', action: 'insertSheet' }
 			] },
 			{ label: 'Delete', icon: 'x-square', color: '#c4314b', menu: [
 				{ label: 'Delete Cells', icon: 'x-square', menu: ['Delete Cells & Shift Left', 'Delete Cells & Shift Up'] },
 				'Delete Sheet Rows', 'Delete Sheet Columns', 'Delete Sheet'
 			] },
 			{ label: 'Format', icon: 'bounding-box', color: '#0f6cbd', menu: [
-				'#Cell Size', 'Row Height...', 'AutoFit Row Height', 'Column Width...', 'AutoFit Column Width',
+				'#Cell Size', 'Row Height...', 'AutoFit Row Height', { label: 'Column Width...', action: 'colWidth' }, 'AutoFit Column Width',
 				'#Visibility',
 				{ label: 'Hide & Unhide', icon: 'eye-slash', menu: ['Hide Rows', 'Hide Columns', 'Hide Sheet', '-', 'Unhide Rows', 'Unhide Columns', 'Unhide Sheet...'] },
-				'#Organize Sheets', 'Rename Sheet', 'Reorder Sheet...', 'Duplicate Sheet',
+				'#Organize Sheets', { label: 'Rename Sheet', action: 'renameSheet' }, 'Reorder Sheet...', 'Duplicate Sheet',
 				{ label: 'Tab Color', icon: 'paint-bucket', menu: ['#Theme Colors', simPalette, '#Standard Colors', simStandardColors, '-', 'No Color'] },
 				'#Protection', 'Lock Cell', { label: 'Format Cells...', action: 'numDialog' }
 			] }
@@ -518,6 +527,13 @@ var sim = {
 	root: document.getElementById('sim'),
 	values: {},
 	formats: { sheet: {}, cols: {}, cells: {} },
+	widths: {},
+	fileName: 'Book 1',
+	sheets: [],
+	sheetIndex: 0,
+	sheetSeq: 1,
+	sheetTabs: null,
+	fileLabel: null,
 	cols: [],
 	selKind: 'cells', // cells, rows, cols, all
 	dialog: null,
@@ -828,7 +844,9 @@ function simBuildHeader() {
 	var title = simEl('div', 'sim-titlebar', header)
 	simIcon('grid-3x3-gap-fill', simEl('span', 'sim-waffle', title))
 	simEl('span', 'sim-logo', title, 'X').setAttribute('aria-hidden', 'true')
-	simEl('span', 'sim-filename', title, 'Book 1')
+	sim.fileLabel = simEl('span', 'sim-filename', title, 'Book 1')
+	sim.fileLabel.title = 'Rename'
+	sim.fileLabel.addEventListener('click', simRenameFile)
 	simIcon('cloud-check', title, '#107c41')
 	var search = simEl('div', 'sim-search', title)
 	simIcon('search', search)
@@ -1081,12 +1099,19 @@ function simBuildGrid() {
 	sim.editor.addEventListener('compositionstart', simEditorCompose)
 
 	var footer = simEl('div', 'sim-footer', sim.root)
-	var sheetTabs = simEl('div', 'sim-sheettabs', footer)
+	var sheetTabs = sim.sheetTabs = simEl('div', 'sim-sheettabs', footer)
 	simIcon('list-ul', sheetTabs)
 	simIcon('chevron-left', sheetTabs).classList.add('sim-dim')
 	simIcon('chevron-right', sheetTabs).classList.add('sim-dim')
-	simEl('span', 'sim-sheettab', sheetTabs, 'Sheet1')
-	simIcon('plus-circle', sheetTabs)
+	sim.sheetTabHost = simEl('span', 'sim-sheettab-host', sheetTabs)
+	simResetWorkbook()
+	simRenderSheetTabs()
+	var addSheet = simIcon('plus-circle', sheetTabs)
+	addSheet.classList.add('sim-addsheet')
+	addSheet.setAttribute('role', 'button')
+	addSheet.setAttribute('aria-label', 'New sheet')
+	addSheet.title = 'New sheet'
+	addSheet.addEventListener('click', simInsertSheet)
 	var status = simEl('div', 'sim-status', footer)
 	sim.status = simEl('span', '', status, 'Ready')
 	sim.status.setAttribute('role', 'status')
@@ -1137,6 +1162,8 @@ function simAddress(c, r) {
 function simIsNumber(text) {
 	var t = text.trim()
 	if (!/\d/.test(t)) return false
+	// A leading zero, as in the postal code 02155, stays text.
+	if (/^0\d+$/.test(t)) return false
 	return /^(?:[+-]?\$?|\$[+-])(?:\d{1,3}(?:,\d{3})+|\d*)(?:\.\d*)?%?$/.test(t)
 }
 
@@ -1296,8 +1323,8 @@ function simParseAtom(p) {
 				p.pos++
 				args.push(simParseAdd(p))
 			}
-		} else if (token.value === 'SUM') {
-			throw new Error('SUM needs an argument')
+		} else if (token.value === 'SUM' || token.value === 'COUNT') {
+			throw new Error(token.value + ' needs an argument')
 		}
 		simExpect(p, ')')
 		return { op: 'call', name: token.value, args: args }
@@ -1412,7 +1439,11 @@ function simEval(node) {
 		case 'err': return simError(node.value)
 		case 'ref': return simCellValue(node.col, node.row)
 		case 'range': return simError('#VALUE!')
-		case 'call': return node.name === 'SUM' ? simSum(node.args) : simError('#NAME?')
+		case 'call':
+			if (node.name === 'SUM') return simSum(node.args)
+			if (node.name === 'COUNT') return simCount(node.args)
+			if (node.name === 'TODAY') return node.args.length ? simError('#VALUE!') : simToday()
+			return simError('#NAME?')
 	}
 	a = simNumeric(simEval(node.left))
 	if (simIsError(a)) return a
@@ -1456,6 +1487,42 @@ function simSum(args) {
 	return total
 }
 
+// COUNT counts numeric values. In a range, text and blank cells are skipped.
+function simCount(args) {
+	var total = 0
+	for (var i = 0; i < args.length; i++) {
+		var arg = args[i]
+		var range = null
+		if (arg.op === 'range') range = arg.range
+		else if (arg.op === 'ref') range = simRange(arg.col, arg.row, arg.col, arg.row)
+		if (range) {
+			for (var r = range.r1; r <= Math.min(range.r2, SIM_ROWS - 1); r++) {
+				for (var c = range.c1; c <= Math.min(range.c2, SIM_COLS - 1); c++) {
+					var v = simCellValue(c, r)
+					if (simIsError(v)) return v
+					if (typeof v === 'number') total++
+				}
+			}
+		} else {
+			var n = simEval(arg)
+			if (simIsError(n)) return n
+			if (typeof n === 'number' || (typeof n === 'string' && simIsNumber(n))) total++
+		}
+	}
+	return total
+}
+
+// Excel stores dates as days since December 30, 1899.
+function simToday() {
+	var now = new Date()
+	return Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(1899, 11, 30)) / 86400000)
+}
+
+function simDateText(serial) {
+	var day = new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 86400000)
+	return (day.getUTCMonth() + 1) + '/' + day.getUTCDate() + '/' + day.getUTCFullYear()
+}
+
 function simDisplay(v) {
 	if (v === null) return ''
 	if (simIsError(v)) return v.error
@@ -1482,12 +1549,14 @@ function simRecalc() {
 		} else {
 			if (simIsFormula(raw)) simRender(pos.col, pos.row, simDisplay(v), simIsError(v) ? 'err' : '')
 			// Keep prefilled labels readable.
-			if (lesson.start && lesson.start[address] && typeof v === 'string') {
+			if (typeof v === 'string' && simPrefillText(address)) {
 				widths[pos.col] = Math.max(widths[pos.col] || 0, simTextWidth(v, simFormat(pos.col, pos.row)))
 			}
 		}
 	}
 	simFitColumns(widths)
+	simSpillText()
+	simFitRows()
 	simPlaceOutline()
 	simShowFormat()
 	simUpdateStatus()
@@ -1705,6 +1774,12 @@ var simActions = {
 	toggleFormat: simToggleFormat,
 	toggleAlign: simToggleAlign,
 	font: simSetFont,
+	fontSize: simSetFontSize,
+	toggleWrap: simToggleWrap,
+	colWidth: simOpenColWidth,
+	renameFile: simRenameFile,
+	renameSheet: simRenameSheet,
+	insertSheet: simInsertSheet,
 	numFormat: simSetNumFormat,
 	percent: simSetPercent,
 	comma: simSetComma,
@@ -1938,15 +2013,19 @@ function simPasteCells(what) {
 var SIM_DEFAULT_FONT = 'Calibri'
 var SIM_COL_WIDTH = 64
 var SIM_MAX_PLACES = 10
-var simNumNames = { general: 'General', number: 'Number', comma: 'Comma', currency: 'Currency', accounting: 'Accounting', percent: 'Percentage' }
+var simNumNames = { general: 'General', number: 'Number', comma: 'Comma', currency: 'Currency', accounting: 'Accounting', percent: 'Percentage', date: 'Date' }
 
 function simEmptyFormats() {
 	return { sheet: {}, cols: {}, cells: {} }
 }
 
 function simFormat(c, r) {
-	var f = { bold: false, italic: false, underline: false, strike: false, align: '', font: SIM_DEFAULT_FONT, num: { kind: 'general', places: 0 } }
-	var layers = [sim.formats.sheet, sim.formats.cols[simColName(c)], sim.formats.cells[simAddress(c, r)]]
+	return simFormatOf(sim.formats, c, r)
+}
+
+function simFormatOf(formats, c, r) {
+	var f = { bold: false, italic: false, underline: false, strike: false, align: '', font: SIM_DEFAULT_FONT, size: 11, wrap: false, num: { kind: 'general', places: 0 } }
+	var layers = [formats.sheet, formats.cols[simColName(c)], formats.cells[simAddress(c, r)]]
 	for (var i = 0; i < layers.length; i++) {
 		for (var key in layers[i] || {}) f[key] = layers[i][key]
 	}
@@ -2018,6 +2097,14 @@ function simSetFont(name) {
 	simApplyFormat('font', name)
 }
 
+function simSetFontSize(size) {
+	simApplyFormat('size', Math.max(1, Math.min(409, +size || 11)))
+}
+
+function simToggleWrap() {
+	simApplyFormat('wrap', !simActiveFormat().wrap)
+}
+
 function simSetNumFormat(kind) {
 	var places = kind === 'general' ? 0 : 2
 	simApplyFormat('num', { kind: kind, places: places })
@@ -2062,7 +2149,7 @@ function simClearAll() {
 
 function simResetFormats() {
 	var range = simSelection()
-	var defaults = { bold: false, italic: false, underline: false, strike: false, align: '', font: SIM_DEFAULT_FONT, num: { kind: 'general', places: 0 } }
+	var defaults = { bold: false, italic: false, underline: false, strike: false, align: '', font: SIM_DEFAULT_FONT, size: 11, wrap: false, num: { kind: 'general', places: 0 } }
 	if (range.c1 === 0 && range.r1 === 0 && range.c2 === SIM_COLS - 1 && range.r2 === SIM_ROWS - 1) {
 		sim.formats = simEmptyFormats()
 		return
@@ -2071,6 +2158,7 @@ function simResetFormats() {
 }
 
 function simNumText(n, num) {
+	if (num.kind === 'date') return simDateText(n)
 	if (num.kind === 'general') return simFormatNumber(n)
 	var value = num.kind === 'percent' ? n * 100 : n
 	var text = Math.abs(value).toLocaleString('en-US', {
@@ -2091,6 +2179,7 @@ function simNumLabel(num) {
 
 function simStyleText(el, f) {
 	el.style.fontFamily = f.font === SIM_DEFAULT_FONT ? '' : simFontStack(f.font)
+	el.style.fontSize = f.size && f.size !== 11 ? (Math.round(f.size * 15 / 11 * 10) / 10) + 'px' : ''
 	el.style.fontWeight = f.bold ? '700' : ''
 	el.style.fontStyle = f.italic ? 'italic' : ''
 	var lines = []
@@ -2102,20 +2191,26 @@ function simStyleText(el, f) {
 function simRenderFormat(c, r) {
 	var f = simFormat(c, r)
 	var cell = sim.cells[r][c]
-	var key = [f.bold, f.italic, f.underline, f.strike, f.align, f.font].join('|')
+	var key = [f.bold, f.italic, f.underline, f.strike, f.align, f.font, f.size, f.wrap].join('|')
 	if (cell.simStyle === key) return f
 	cell.simStyle = key
 	simStyleText(cell, f)
 	cell.style.textAlign = f.align
 	cell.style.paddingRight = f.align ? '4px' : ''
+	cell.classList.toggle('wrap', !!f.wrap)
 	return f
 }
 
 // Widens columns so that every number and prefilled label fits.
+function simColPixels(chars) {
+	return Math.max(20, Math.round(chars / 8.43 * SIM_COL_WIDTH))
+}
+
 function simFitColumns(widths) {
 	var total = 40
 	for (var c = 0; c < SIM_COLS; c++) {
-		var w = Math.max(SIM_COL_WIDTH, Math.min(400, widths[c] || 0))
+		var chars = sim.widths[simColName(c)]
+		var w = chars ? simColPixels(chars) : Math.max(SIM_COL_WIDTH, Math.min(400, widths[c] || 0))
 		sim.cols[c].style.width = w + 'px'
 		total += w
 	}
@@ -2124,7 +2219,8 @@ function simFitColumns(widths) {
 
 function simTextWidth(text, f) {
 	if (!sim.ruler) sim.ruler = document.createElement('canvas').getContext('2d')
-	sim.ruler.font = (f.italic ? 'italic ' : '') + (f.bold ? '700 ' : '') + '15px ' + simFontStack(f.font)
+	var px = Math.round((f.size || 11) * 15 / 11)
+	sim.ruler.font = (f.italic ? 'italic ' : '') + (f.bold ? '700 ' : '') + px + 'px ' + simFontStack(f.font)
 	return Math.ceil(sim.ruler.measureText(text).width) + 12
 }
 
@@ -2136,9 +2232,10 @@ function simShowFormat() {
 	for (var i = 0; i < controls.length; i++) {
 		var b = controls[i]
 		if (b.show === 'font') b.querySelector('.sim-small-label').textContent = f.font === SIM_DEFAULT_FONT ? 'Calibri (Body)' : f.font
+		else if (b.show === 'size') b.querySelector('.sim-small-label').textContent = String(f.size || 11)
 		else if (b.show === 'num') b.querySelector('.sim-small-label').textContent = simNumLabel(f.num)
-		else if (b.action === 'toggleFormat' || b.action === 'toggleAlign' || b.action === 'formatPainter') {
-			var on = b.action === 'formatPainter' ? !!sim.painter : b.action === 'toggleFormat' ? !!f[b.arg] : f.align === b.arg
+		else if (b.action === 'toggleFormat' || b.action === 'toggleAlign' || b.action === 'toggleWrap' || b.action === 'formatPainter') {
+			var on = b.action === 'formatPainter' ? !!sim.painter : b.action === 'toggleWrap' ? !!f.wrap : b.action === 'toggleFormat' ? !!f[b.arg] : f.align === b.arg
 			b.classList.toggle('on', on)
 			b.setAttribute('aria-pressed', on ? 'true' : 'false')
 		}
@@ -2377,17 +2474,343 @@ function simCleanFormat(f) {
 	}
 	if (['', 'left', 'center', 'right'].indexOf(f.align) >= 0) clean.align = f.align
 	if (typeof f.font === 'string' && f.font) clean.font = f.font
+	if (typeof f.size === 'number' && f.size >= 1 && f.size <= 409) clean.size = f.size
+	if (f.wrap === true) clean.wrap = true
 	if (f.num && simNumNames.hasOwnProperty(f.num.kind)) {
 		clean.num = { kind: f.num.kind, places: Math.max(0, Math.min(SIM_MAX_PLACES, Math.round(+f.num.places || 0))) }
 	}
 	return clean
 }
 
+// Workbook, sheets, and column width ---------------------------------------
+
+function simBlankSheet(name) {
+	return { name: name, values: {}, formats: simEmptyFormats(), widths: {} }
+}
+
+function simResetWorkbook() {
+	sim.fileName = 'Book 1'
+	sim.sheets = [simBlankSheet('Sheet1')]
+	sim.sheetIndex = 0
+	sim.sheetSeq = 1
+	sim.values = sim.sheets[0].values
+	sim.formats = sim.sheets[0].formats
+	sim.widths = sim.sheets[0].widths
+	simShowFileName()
+}
+
+function simFlushSheet() {
+	if (!sim.sheets.length) return
+	var sheet = sim.sheets[sim.sheetIndex]
+	sheet.values = sim.values
+	sheet.formats = sim.formats
+	sheet.widths = sim.widths
+}
+
+function simShowFileName() {
+	if (sim.fileLabel) sim.fileLabel.textContent = sim.fileName
+}
+
+function simClearGrid() {
+	for (var r = 0; r < SIM_ROWS; r++) {
+		sim.rowHeads[r].parentNode.style.height = ''
+		for (var c = 0; c < SIM_COLS; c++) {
+			simRender(c, r, '', '')
+			sim.cells[r][c].simStyle = ''
+			sim.cells[r][c].classList.remove('wrap')
+		}
+	}
+}
+
+function simShowSheet(index, restoring) {
+	if (!restoring) {
+		if (!simCommit()) return
+		simFlushSheet()
+	}
+	sim.sheetIndex = index
+	var sheet = sim.sheets[index]
+	sim.values = sheet.values
+	sim.formats = sheet.formats
+	sim.widths = sheet.widths
+	simClearGrid()
+	for (var address in sim.values) {
+		var pos = simParseAddress(address)
+		if (pos.row < 0 || pos.row >= 1000) continue
+		while (pos.row >= SIM_ROWS) simAddGridRow(SIM_ROWS++)
+		simStore(pos.col, pos.row, String(sim.values[address]))
+	}
+	sim.table.setAttribute('aria-label', sheet.name)
+	simRenderSheetTabs()
+	simSelect(0, 0)
+	simRecalc()
+}
+
+function simRenderSheetTabs() {
+	if (!sim.sheetTabHost) return
+	sim.sheetTabHost.textContent = ''
+	for (var i = 0; i < sim.sheets.length; i++) {
+		var tab = simEl('span', 'sim-sheettab' + (i === sim.sheetIndex ? ' active' : ''), sim.sheetTabHost, sim.sheets[i].name)
+		tab.sheetIndex = i
+		tab.title = sim.sheets[i].name
+		tab.addEventListener('click', simClickSheetTab)
+		tab.addEventListener('dblclick', simRenameSheet)
+		tab.addEventListener('contextmenu', simSheetTabMenu)
+	}
+}
+
+function simClickSheetTab(event) {
+	var index = event.currentTarget.sheetIndex
+	if (index === sim.sheetIndex) return
+	simShowSheet(index)
+	simFocusGrid()
+}
+
+function simSheetTabMenu(event) {
+	event.preventDefault()
+	event.stopPropagation()
+	var index = event.currentTarget.sheetIndex
+	if (index !== sim.sheetIndex) simShowSheet(index)
+	var anchor = simEl('div', 'sim-anchor', sim.root)
+	anchor.style.left = event.clientX + 'px'
+	anchor.style.top = event.clientY + 'px'
+	simOpenMenu([{ label: 'Rename', action: 'renameSheet' }, { label: 'Insert', action: 'insertSheet' }], anchor, 0, true)
+	anchor.remove()
+}
+
+function simNextSheetName() {
+	do sim.sheetSeq++
+	while (simSheetNamed('Sheet' + sim.sheetSeq) >= 0)
+	return 'Sheet' + sim.sheetSeq
+}
+
+function simPrefillText(address) {
+	if (!lesson.start) return ''
+	if (sim.sheetIndex === 0 && lesson.start[address]) return String(lesson.start[address])
+	var named = lesson.start._named
+	if (!named) return ''
+	var sheetName = sim.sheets[sim.sheetIndex] && sim.sheets[sim.sheetIndex].name
+	for (var name in named) {
+		if (name.toLowerCase() === String(sheetName).toLowerCase() && named[name][address]) return String(named[name][address])
+	}
+	return ''
+}
+
+// Fills a newly renamed sheet with the cells stored for that sheet name.
+function simApplyNamedPrefill() {
+	var named = lesson.start && lesson.start._named
+	if (!named || !sim.sheets[sim.sheetIndex]) return
+	var sheetName = sim.sheets[sim.sheetIndex].name
+	var pack = null
+	for (var name in named) {
+		if (name.toLowerCase() === sheetName.toLowerCase()) pack = named[name]
+	}
+	if (!pack) return
+	for (var address in pack) {
+		if (!/^[A-Z]\d+$/.test(address) || sim.values[address]) continue
+		var pos = simParseAddress(address)
+		if (pos.row >= 0 && pos.row < 1000) {
+			while (pos.row >= SIM_ROWS) simAddGridRow(SIM_ROWS++)
+			simStore(pos.col, pos.row, String(pack[address]))
+		}
+	}
+}
+
+function simSheetNamed(name) {
+	var want = String(name).toLowerCase()
+	for (var i = 0; i < sim.sheets.length; i++) {
+		if (sim.sheets[i].name.toLowerCase() === want) return i
+	}
+	return -1
+}
+
+function simValidSheetName(name) {
+	name = String(name || '').trim()
+	if (!name || name.length > 31) return ''
+	if (/[:\\\/\?\*\[\]]/.test(name)) return ''
+	return name
+}
+
+function simInsertSheet() {
+	if (!simCommit()) return
+	simFlushSheet()
+	var sheet = simBlankSheet(simNextSheetName())
+	sim.sheets.splice(sim.sheetIndex + 1, 0, sheet)
+	simShowSheet(sim.sheetIndex + 1, true)
+	simFocusGrid()
+}
+
+function simRenameFile() {
+	simOpenTextDialog('Rename', 'File name', sim.fileName, function (value) {
+		value = String(value || '').trim().replace(/\.xlsx$/i, '')
+		if (!value) return 'Enter a file name.'
+		sim.fileName = value
+		simShowFileName()
+		simRecalc()
+		return ''
+	})
+}
+
+function simRenameSheet() {
+	simFlushSheet()
+	simOpenTextDialog('Rename Sheet', 'Sheet name', sim.sheets[sim.sheetIndex].name, function (value) {
+		var name = simValidSheetName(value)
+		if (!name) return 'Enter a sheet name that does not use : \\ / ? * [ or ].'
+		var at = simSheetNamed(name)
+		if (at >= 0 && at !== sim.sheetIndex) return 'That sheet name is already used.'
+		sim.sheets[sim.sheetIndex].name = name
+		sim.table.setAttribute('aria-label', name)
+		simApplyNamedPrefill()
+		simRenderSheetTabs()
+		simRecalc()
+		return ''
+	})
+}
+
+function simOpenColWidth() {
+	if (!simCommit()) return
+	var range = simSelection()
+	var current = sim.widths[simColName(range.c1)]
+	simOpenTextDialog('Column Width', 'Column width', current ? String(current) : '8.43', function (value) {
+		var chars = +String(value).trim()
+		if (!(chars > 0) || chars > 255) return 'Enter a width from 1 to 255.'
+		chars = Math.round(chars * 100) / 100
+		for (var c = range.c1; c <= range.c2; c++) sim.widths[simColName(c)] = chars
+		simRecalc()
+		return ''
+	})
+}
+
+function simLoadWidths(saved) {
+	sim.widths = {}
+	if (!saved || typeof saved !== 'object') return
+	for (var name in saved) {
+		var chars = +saved[name]
+		if (/^[A-Z]$/.test(name) && chars > 0 && chars <= 255) sim.widths[name] = chars
+	}
+}
+
+function simReadSavedSheet(saved, index) {
+	var sheet = simBlankSheet(simValidSheetName(saved && saved._name) || ('Sheet' + (index + 1)))
+	var formats = saved && saved._formats
+	sheet.formats = simEmptyFormats()
+	if (formats && typeof formats === 'object') {
+		sheet.formats.sheet = simCleanFormat(formats.sheet)
+		var name
+		for (name in formats.cols || {}) {
+			if (/^[A-Z]$/.test(name)) sheet.formats.cols[name] = simCleanFormat(formats.cols[name])
+		}
+		for (name in formats.cells || {}) {
+			if (/^[A-Z]\d+$/.test(name)) sheet.formats.cells[name] = simCleanFormat(formats.cells[name])
+		}
+	}
+	if (saved && saved._widths && typeof saved._widths === 'object') {
+		for (name in saved._widths) {
+			var chars = +saved._widths[name]
+			if (/^[A-Z]$/.test(name) && chars > 0 && chars <= 255) sheet.widths[name] = chars
+		}
+	}
+	for (var address in saved || {}) {
+		if (/^[A-Z]\d+$/.test(address)) sheet.values[address] = String(saved[address])
+	}
+	return sheet
+}
+
+// Lets text show across empty cells to the right, the way Excel does.
+function simSpillText() {
+	for (var r = 0; r < SIM_ROWS; r++) {
+		for (var c = 0; c < SIM_COLS; c++) {
+			var cell = sim.cells[r][c]
+			cell.classList.remove('spill')
+			var text = cell.textContent
+			var f = simFormat(c, r)
+			if (!text || f.wrap || cell.classList.contains('num')) continue
+			var need = simTextWidth(text, f)
+			var have = parseFloat(sim.cols[c].style.width) || SIM_COL_WIDTH
+			if (need > have && c + 1 < SIM_COLS && !simValue(c + 1, r)) cell.classList.add('spill')
+		}
+	}
+}
+
+function simFitRows() {
+	for (var r = 0; r < SIM_ROWS; r++) {
+		var height = 20
+		for (var c = 0; c < SIM_COLS; c++) {
+			var f = simFormat(c, r)
+			var text = sim.cells[r][c].textContent
+			var line = Math.max(20, Math.round((f.size || 11) * 20 / 11))
+			if (f.wrap && text) {
+				var width = parseFloat(sim.cols[c].style.width) || SIM_COL_WIDTH
+				var lines = Math.max(1, Math.ceil(simTextWidth(text, f) / Math.max(12, width - 8)))
+				line = Math.max(line, lines * Math.max(16, Math.round((f.size || 11) * 16 / 11)) + 4)
+			}
+			height = Math.max(height, line)
+		}
+		var row = sim.rowHeads[r].parentNode
+		row.style.height = height > 20 ? height + 'px' : ''
+		for (c = 0; c < SIM_COLS; c++) sim.cells[r][c].style.height = height > 20 ? height + 'px' : ''
+	}
+}
+
+function simOpenTextDialog(title, label, value, accept) {
+	if (sim.dialog) return
+	simCloseMenus()
+	var back = simEl('div', 'sim-dialog-back', sim.root)
+	var box = simEl('div', 'sim-dialog', back)
+	box.setAttribute('role', 'dialog')
+	box.setAttribute('aria-modal', 'true')
+	simEl('h2', 'sim-dialog-title', box, title)
+	var field = simDialogField(box, label, 'input')
+	field.type = 'text'
+	field.value = value
+	var error = simEl('div', 'sim-dialog-error', box)
+	error.hidden = true
+	var buttons = simEl('div', 'sim-dialog-buttons', box)
+	var ok = simButton('sim-dialog-btn primary', buttons)
+	ok.textContent = 'OK'
+	var cancel = simButton('sim-dialog-btn', buttons)
+	cancel.textContent = 'Cancel'
+	sim.dialog = { back: back, field: field, error: error, accept: accept }
+	ok.addEventListener('click', simAcceptTextDialog)
+	cancel.addEventListener('click', simCloseNumDialog)
+	box.addEventListener('keydown', simTextDialogKey)
+	back.addEventListener('mousedown', simNumDialogDown)
+	field.focus()
+	field.select()
+}
+
+function simAcceptTextDialog() {
+	var d = sim.dialog
+	if (!d || !d.accept) return
+	var message = d.accept(d.field.value)
+	if (message) {
+		d.error.textContent = message
+		d.error.hidden = false
+		d.field.focus()
+		return
+	}
+	simCloseNumDialog()
+}
+
+function simTextDialogKey(event) {
+	if (event.key === 'Escape') {
+		event.preventDefault()
+		simCloseNumDialog()
+	} else if (event.key === 'Enter') {
+		event.preventDefault()
+		simAcceptTextDialog()
+	}
+}
+
 function simSaveSheet() {
-	var sheet = {}
-	for (var address in sim.values) sheet[address] = sim.values[address]
-	sheet._formats = sim.formats
-	return JSON.stringify(sheet)
+	simFlushSheet()
+	var book = { _file: sim.fileName, _active: sim.sheetIndex, _sheets: [] }
+	for (var i = 0; i < sim.sheets.length; i++) {
+		var src = sim.sheets[i]
+		var sheet = { _name: src.name, _formats: src.formats, _widths: src.widths }
+		for (var address in src.values) sheet[address] = src.values[address]
+		book._sheets.push(sheet)
+	}
+	return JSON.stringify(book)
 }
 
 // ---------------------------------------------------------------------------
@@ -2418,6 +2841,10 @@ function simCommit() {
 			return false
 		}
 		text = simJoinTokens(parsed.tokens)
+		// Like Excel, entering TODAY() applies the date format.
+		if (/^=TODAY\(\)$/i.test(text) && simActiveFormat().num.kind === 'general') {
+			simPutFormat(sim.formats.cells, simAddress(sim.col, sim.row), 'num', { kind: 'date', places: 0 })
+		}
 	} else if (/%$/.test(text.trim()) && simIsNumber(text) && simActiveFormat().num.kind === 'general') {
 		// Like Excel, typing a percentage applies the percentage format.
 		var typed = text.trim()
@@ -2960,11 +3387,9 @@ function simRestartLesson() {
 	simCloseMenus()
 	simCloseNumDialog()
 	simClearClip()
-	for (var address in sim.values) {
-		var pos = simParseAddress(address)
-		simRender(pos.col, pos.row, '', '')
-	}
+	simClearGrid()
 	sim.values = {}
+	simResetWorkbook()
 	lesson.reached = 0
 	for (var i = 0; i < lesson.steps.length; i++) {
 		var step = lesson.steps[i]
@@ -3107,14 +3532,33 @@ function simPrefillFormats(prefill) {
 }
 
 function simRestoreSheet(sheet) {
-	simLoadFormats(sheet._prefill ? simPrefillFormats(sheet._prefill) : sheet._formats)
-	for (var address in sheet) {
+	simResetWorkbook()
+	if (sheet && sheet._sheets && sheet._sheets.length) {
+		sim.fileName = typeof sheet._file === 'string' && sheet._file ? sheet._file : 'Book 1'
+		sim.sheets = []
+		sim.sheetSeq = 1
+		for (var i = 0; i < sheet._sheets.length; i++) {
+			sim.sheets.push(simReadSavedSheet(sheet._sheets[i], i))
+			var numbered = /^Sheet([1-9]\d*)$/.exec(sim.sheets[i].name)
+			if (numbered) sim.sheetSeq = Math.max(sim.sheetSeq, +numbered[1])
+		}
+		sim.sheetSeq = Math.max(sim.sheetSeq, sim.sheets.length)
+		simShowFileName()
+		simShowSheet(Math.max(0, Math.min(sim.sheets.length - 1, +sheet._active || 0)), true)
+		return
+	}
+	simLoadFormats(sheet && sheet._prefill ? simPrefillFormats(sheet._prefill) : sheet && sheet._formats)
+	simLoadWidths(sheet && sheet._widths)
+	for (var address in sheet || {}) {
 		if (!/^[A-Z]\d+$/.test(address)) continue
 		var pos = simParseAddress(address)
 		if (pos.row < 0 || pos.row >= 1000) continue
 		while (pos.row >= SIM_ROWS) simAddGridRow(SIM_ROWS++)
 		simStore(pos.col, pos.row, String(sheet[address]))
 	}
+	simFlushSheet()
+	simShowFileName()
+	simRenderSheetTabs()
 	simRecalc()
 }
 
@@ -3250,19 +3694,55 @@ function simTestsConflict(a, b) {
 }
 
 // What a test is looking at, used to tell whether the student changed it.
+function simSplitTestCell(cell) {
+	var text = String(cell || '')
+	var bang = text.lastIndexOf('!')
+	if (bang < 0) return { sheet: '', ref: text }
+	return { sheet: text.substring(0, bang), ref: text.substring(bang + 1) }
+}
+
+function simTestSheet(test) {
+	simFlushSheet()
+	var name = simSplitTestCell(test.cell).sheet
+	if (!name) return sim.sheets[sim.sheetIndex]
+	var at = simSheetNamed(name)
+	return at < 0 ? null : sim.sheets[at]
+}
+
 function simTestState(test) {
+	if (test.type === 'file') return sim.fileName
+	if (test.type === 'count') {
+		simFlushSheet()
+		return String(sim.sheets.length)
+	}
+	if (test.type === 'sheet' || test.type === 'sheets') {
+		simFlushSheet()
+		var names = []
+		for (var s = 0; s < sim.sheets.length; s++) names.push(sim.sheets[s].name)
+		return names.join('|')
+	}
+	if (test.type === 'width') {
+		var sheet = simTestSheet(test)
+		return sheet ? JSON.stringify(sheet.widths) : ''
+	}
 	var key = simFormatKey(test)
-	if (!key) return sim.values[String(test.cell)] || ''
+	var split = simSplitTestCell(test.cell)
+	if (!key) {
+		var data = simTestSheet(test)
+		return data ? (data.values[split.ref.toUpperCase()] || '') : ''
+	}
 	var range = simTestRange(test.cell)
-	if (!range) return ''
+	var formats = simTestSheet(test)
+	if (!range || !formats) return ''
+	formats = formats.formats
 	var parts = []
 	for (var c = range.c1; c <= range.c2; c++) {
-		var col = sim.formats.cols[simColName(c)] || {}
-		parts.push(JSON.stringify(col[key] !== undefined ? col[key] : sim.formats.sheet[key] === undefined ? null : sim.formats.sheet[key]))
+		var col = formats.cols[simColName(c)] || {}
+		parts.push(JSON.stringify(col[key] !== undefined ? col[key] : formats.sheet[key] === undefined ? null : formats.sheet[key]))
 	}
-	var names = Object.keys(sim.formats.cells).sort()
+	var names = Object.keys(formats.cells).sort()
 	for (var i = 0; i < names.length; i++) {
-		var own = sim.formats.cells[names[i]]
+		var own = formats.cells[names[i]]
 		var pos = simParseAddress(names[i])
 		if (own[key] !== undefined && simInRange(range, pos.col, pos.row)) parts.push(names[i] + JSON.stringify(own[key]))
 	}
@@ -3271,12 +3751,14 @@ function simTestState(test) {
 
 function simFormatKey(test) {
 	if (test.type === 'format') return 'num'
+	if (test.type === 'size') return 'size'
+	if (test.type === 'wrap') return 'wrap'
 	return test.type === 'bold' || test.type === 'align' || test.type === 'font' ? test.type : ''
 }
 
-// Reads 'A1', 'A2:A7', 'A:A', or 'ALL'.
+// Reads 'A1', 'A2:A7', 'A:A', 'ALL', or a sheet-qualified address such as 'Documentation!A1'.
 function simTestRange(cell) {
-	var text = String(cell).toUpperCase().replace(/\s/g, '')
+	var text = simSplitTestCell(cell).ref.toUpperCase().replace(/\s/g, '')
 	var m
 	if (text === 'ALL') return simRange(0, 0, SIM_COLS - 1, SIM_ROWS - 1)
 	if ((m = /^([A-Z]):([A-Z])$/.exec(text))) return simRange(simColIndex(m[1]), 0, simColIndex(m[2]), SIM_ROWS - 1)
@@ -3289,12 +3771,14 @@ function simTestRange(cell) {
 }
 
 function simTestTarget(cell) {
-	var text = String(cell).toUpperCase()
-	if (text === 'ALL') return { name: 'All cells', verb: ' need' }
+	var split = simSplitTestCell(cell)
+	var text = split.ref.toUpperCase()
+	var where = split.sheet ? split.sheet + ' ' : ''
+	if (text === 'ALL') return { name: where + 'All cells', verb: ' need' }
 	var m = /^([A-Z]):([A-Z])$/.exec(text)
-	if (m) return m[1] === m[2] ? { name: 'Column ' + m[1], verb: ' needs' } : { name: 'Columns ' + m[1] + ':' + m[2], verb: ' need' }
-	if (text.indexOf(':') > 0) return { name: 'Cells ' + text, verb: ' need' }
-	return { name: 'Cell ' + text, verb: ' needs' }
+	if (m) return m[1] === m[2] ? { name: where + 'Column ' + m[1], verb: ' needs' } : { name: where + 'Columns ' + m[1] + ':' + m[2], verb: ' need' }
+	if (text.indexOf(':') > 0) return { name: where + 'Cells ' + text, verb: ' need' }
+	return { name: where + 'Cell ' + text, verb: ' needs' }
 }
 
 // Reads an Excel number format such as '0.00', '#,##0.00', or '$#,##0.00'.
@@ -3324,19 +3808,24 @@ function simFormatTestPasses(test, expected, f) {
 	if (test.type === 'bold') return f.bold
 	if (test.type === 'align') return f.align === expected.toLowerCase()
 	if (test.type === 'font') return f.font.toLowerCase() === expected.toLowerCase()
+	if (test.type === 'size') return (f.size || 11) === +expected
+	if (test.type === 'wrap') return !!f.wrap
 	return simFormatPasses(f.num, simParseFormat(expected))
 }
 
 function simRunFormatTest(test, expected) {
 	var range = simTestRange(test.cell)
+	var sheet = simTestSheet(test)
 	var want = test.type === 'format' ? simParseFormat(expected) : null
-	if (!range || (test.type === 'format' && !want)) return { pass: false, message: 'The test for ' + test.cell + ' is not valid.' }
+	if (!range || !sheet || (test.type === 'format' && !want) || (test.type === 'size' && !(+expected > 0))) {
+		return { pass: false, message: 'The test for ' + test.cell + ' is not valid.' }
+	}
 	var total = 0
 	var good = 0
 	for (var c = range.c1; c <= range.c2; c++) {
 		for (var r = range.r1; r <= range.r2; r++) {
 			total++
-			if (simFormatTestPasses(test, expected, simFormat(c, r))) good++
+			if (simFormatTestPasses(test, expected, simFormatOf(sheet.formats, c, r))) good++
 		}
 	}
 	if (good === total) return { pass: true, message: '' }
@@ -3345,6 +3834,8 @@ function simRunFormatTest(test, expected) {
 	if (test.type === 'bold') need = ' to be bold.'
 	else if (test.type === 'align') need = expected.toLowerCase() === 'center' ? ' to be centered.' : ' to be ' + expected.toLowerCase() + '-aligned.'
 	else if (test.type === 'font') need = ' the ' + expected + ' font.'
+	else if (test.type === 'size') need = ' a font size of ' + expected + '.'
+	else if (test.type === 'wrap') need = ' wrapped text.'
 	else if (want.kind === 'percent') need = ' a percentage format.'
 	else if (want.kind === 'currency') need = ' a dollar format' + (want.places < 0 ? '.' : ' with ' + want.places + (want.places === 1 ? ' decimal place.' : ' decimal places.'))
 	else need = ' ' + want.places + (want.places === 1 ? ' decimal place' : ' decimal places') + (want.kind === 'comma' ? ' and comma separators.' : '.')
@@ -3442,9 +3933,47 @@ function simRunTest(test) {
 	var expected = test.value === undefined || test.value === null ? '' : String(test.value).trim()
 	if (simFormatKey(test)) return simRunFormatTest(test, expected)
 	if (test.type === 'next') return { pass: !!test.read, message: '' }
-	var raw = sim.values[cell] || ''
 	var ok = { pass: true, message: '' }
 	var fail = { pass: false, message: '' }
+	if (test.type === 'file') {
+		var file = sim.fileName.replace(/\.xlsx$/i, '')
+		return file.toLowerCase() === expected.toLowerCase() ? ok : { pass: false, message: 'Rename the workbook to ' + expected + '.' }
+	}
+	if (test.type === 'sheet') {
+		simFlushSheet()
+		var at = Math.max(1, +simSplitTestCell(cell).ref || 1) - 1
+		if (sim.sheets[at] && sim.sheets[at].name.toLowerCase() === expected.toLowerCase()) return ok
+		return { pass: false, message: 'Rename sheet ' + (at + 1) + ' to ' + expected + '.' }
+	}
+	if (test.type === 'count') {
+		simFlushSheet()
+		if (sim.sheets.length === +expected) return ok
+		return { pass: false, message: 'The workbook should have ' + expected + ' worksheets.' }
+	}
+	if (test.type === 'sheets') {
+		simFlushSheet()
+		var want = expected.split('|')
+		var same = sim.sheets.length === want.length
+		for (var s = 0; same && s < want.length; s++) {
+			if (sim.sheets[s].name.toLowerCase() !== want[s].trim().toLowerCase()) same = false
+		}
+		return same ? ok : { pass: false, message: 'The sheets should be ' + want.join(', ') + ', in that order.' }
+	}
+	if (test.type === 'width') {
+		var widthSheet = simTestSheet(test)
+		var widthRange = simTestRange(cell)
+		if (!widthSheet || !widthRange) return { pass: false, message: 'The test for ' + cell + ' is not valid.' }
+		for (var wc = widthRange.c1; wc <= widthRange.c2; wc++) {
+			if (Math.abs((widthSheet.widths[simColName(wc)] || 0) - +expected) > 0.05) {
+				return { pass: false, message: simTestTarget(cell).name + ' needs a width of ' + expected + '.' }
+			}
+		}
+		return ok
+	}
+	var split = simSplitTestCell(cell)
+	var data = simTestSheet(test)
+	var raw = data ? (data.values[split.ref.toUpperCase()] || '') : ''
+	if (!data) return { pass: false, message: 'The sheet for ' + cell + ' was not found.' }
 	if (test.type === 'empty') return raw.trim() ? { pass: false, message: 'Cell ' + cell + ' should be empty.' } : ok
 	if (!raw.trim()) return fail
 
@@ -3523,7 +4052,18 @@ function simRunTest(test) {
 			fail.message = 'Cell ' + cell + ' needs a formula that adds up the numbers in ' + expected + '.'
 			return fail
 		}
-		if (!simAddsRange(added, range)) {
+		// simCellValue reads the active sheet, so check the numbers on the sheet named by the test.
+		var savedValues = sim.values
+		var savedCache = sim.cache
+		var savedVisiting = sim.visiting
+		sim.values = data.values
+		sim.cache = {}
+		sim.visiting = {}
+		var adds = simAddsRange(added, range)
+		sim.values = savedValues
+		sim.cache = savedCache
+		sim.visiting = savedVisiting
+		if (!adds) {
 			fail.message = 'Check that the formula in ' + cell + ' adds up all the numbers in ' + expected + ' and no others.'
 			return fail
 		}
