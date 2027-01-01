@@ -53,7 +53,7 @@ if (q.recordCount) {
 	while (true) {
 		found = reFind('_{2,}', q.qname, pos, true)
 		if (!found.pos[1]) {
-			break
+			break;
 		}
 		i++
 		if (arrayLen(blanks) == arrayLen(answers)) {

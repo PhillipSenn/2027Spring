@@ -5,13 +5,30 @@ alwaysApply: true
 
 # Adobe ColdFusion 2025 + Lucee Compatibility
 
-Every CFML solution (`.cfm`, `.cfc`, `.cfml`, `Application.cfc`, etc.) must run correctly on **both** Adobe ColdFusion 2025 and Lucee.
+Every CFML solution (`.cfm`, `.cfc`, `.cfml`, `Application.cfc`, etc.) must run correctly on **both** Adobe ColdFusion 2025 and Lucee. Production Lucee is 5.3.
 
 - Use only syntax, tags, and functions supported by both engines.
 - Avoid engine-specific features unless guarded by a runtime check with an equivalent fallback for the other engine.
 - Avoid engine-specific admin settings, Java internals, and undocumented behavior.
 - Be careful with known differences: `queryExecute` options, `serializeJSON` casing/query format, `cfquery` return types, `cfdump` output, scope cascading and null handling, `cfsetting`, `cfimage`/`cfspreadsheet`, `cfhttp` behavior, and mapping/datasource definitions in `Application.cfc`.
 - If a feature is available in only one engine, say so and provide a portable alternative.
+- Do not add semicolons to every cfscript statement. Adobe ColdFusion does not need them, and this project leaves most statements without them.
+
+## Lucee 5.3 cfscript statements that need a semicolon
+
+Lucee 5.3 can keep reading after `param`, `break`, and `continue` when the next line is more code. End those statements with `;`.
+
+```cfml
+param form.actid = 0;
+if (!found.pos[1]) {
+	break;
+}
+if (ch EQ chr(10)) {
+	continue;
+}
+```
+
+A bare `break` or `continue` can make Lucee skip the loop exit. A `param` line without `;` can swallow a following `function` definition.
 
 ## Engine detection (only when unavoidable)
 

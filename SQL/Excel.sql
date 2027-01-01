@@ -33,6 +33,7 @@ go
 --            testtype = 'width'     testvalue is a column width in characters, e.g. '32'
 --            testtype = 'wrap'      the cells have Wrap Text; testvalue is not used
 --            testtype = 'count'     the workbook has this many worksheets; testvalue is the count
+--            testtype = 'notalign'  the cells are not aligned as testvalue, e.g. 'right'
 -- done     A step a student has completed, with a copy of their sheet.
 -- prefill  One cell filled in when a student opens an activity.
 --            prefillcell    a cell address, e.g. 'B1', or a sheet-qualified address
@@ -60,7 +61,7 @@ create table dbo.test
 ,testtype varchar(20) not null
 ,testvalue nvarchar(400)
 ,constraint ck_test_testtype
-	check (testtype in ('number','text','formula','bold','align','font','format','sum','empty','absolute','next','file','sheet','sheets','size','width','wrap','count'))
+	check (testtype in ('number','text','formula','bold','align','font','format','sum','empty','absolute','next','file','sheet','sheets','size','width','wrap','count','notalign'))
 )
 go
 
@@ -98,7 +99,7 @@ where parent_object_id=object_id('dbo.test')
 and definition like '%testtype%'
 if len(@drop) > 0 exec(@drop)
 alter table dbo.test add constraint ck_test_testtype
-check (testtype in ('number','text','formula','bold','align','font','format','sum','empty','absolute','next','file','sheet','sheets','size','width','wrap','count'))
+check (testtype in ('number','text','formula','bold','align','font','format','sum','empty','absolute','next','file','sheet','sheets','size','width','wrap','count','notalign'))
 go
 
 if col_length('dbo.test','testcell') < 80

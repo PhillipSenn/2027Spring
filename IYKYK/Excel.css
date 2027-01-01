@@ -1,0 +1,155 @@
+@import url("../Excel/simulator.css");
+
+main:has(.iykyk-page) {
+	padding: 0;
+	max-width: none;
+}
+
+.iykyk-page {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.iykyk-bar.float-end {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 4px 8px 4px 0;
+}
+
+.iykyk-back {
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	padding: 12vh 12px 12px;
+	background: rgba(0, 0, 0, .45);
+}
+
+.iykyk-back[hidden] {
+	display: none;
+}
+
+.iykyk-dialog {
+	display: flex;
+	flex-direction: column;
+	width: min(640px, 100%);
+	max-height: calc(86vh - 12px);
+	border-radius: 8px;
+	background: #fff;
+	box-shadow: 0 12px 36px rgba(0, 0, 0, .3);
+	font-size: 15px;
+	line-height: 1.45;
+}
+
+.iykyk-head {
+	flex: none;
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 16px 16px 14px 20px;
+	border-bottom: 1px solid #e0e0e0;
+}
+
+.iykyk-title {
+	flex: 1;
+	margin: 0;
+	font-size: 20px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.iykyk-close {
+	flex: none;
+	width: 28px;
+	height: 28px;
+	text-align: center;
+	cursor: pointer;
+	border: 0;
+	background: none;
+}
+
+.iykyk-close:hover {
+	background: #ebebeb;
+}
+
+.iykyk-body {
+	min-height: 0;
+	padding: 16px 20px 20px;
+	overflow-y: auto;
+	user-select: text;
+}
+
+.iykyk-summary {
+	margin: 0 0 12px;
+}
+
+.iykyk-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.iykyk-item {
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+	margin: 0 0 8px;
+	padding: 10px;
+	border: 1px solid #e0e0e0;
+	border-radius: 8px;
+	color: #616161;
+}
+
+.iykyk-item.done {
+	color: #242424;
+	border-color: #107c41;
+	background: #f3faf6;
+}
+
+.iykyk-mark {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	border: 1.5px solid #a0a0a0;
+	border-radius: 50%;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.iykyk-item.done .iykyk-mark {
+	border-color: #107c41;
+	background: #107c41;
+	color: #fff;
+}
+
+.iykyk-text {
+	flex: 1;
+	padding-top: 2px;
+}
+
+.iykyk-error {
+	margin-top: 12px;
+	color: #a4262c;
+}
+
+.iykyk-retry {
+	margin-left: 6px;
+	padding: 2px 8px;
+	border: 1px solid #d1d1d1;
+	border-radius: 4px;
+	background: #fff;
+	cursor: pointer;
+}
+
+.iykyk-restart-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}

@@ -76,7 +76,7 @@ app.actid = +$('[name=actid]').val()
 $('form:not([method=get])').attr('method', 'post')
 $('textarea').addClass('form-control')
 $('input[type=email]').addClass('form-control')
-$('table').addClass('table table-bordered').wrap('<div class="table-responsive"></div>')
+$('table').not('#sim table').addClass('table table-bordered').wrap('<div class="table-responsive"></div>')
 
 $('#main-navbar .nav-link').last().addClass('active')
 

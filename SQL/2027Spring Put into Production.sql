@@ -52,3 +52,20 @@ insert into Production.lr2027Spring.dbo.video(videoid,video_act,videoname)
 select videoid,video_act,videoname from video
 order by videoid
 
+
+-- select * from done
+delete from Production.lr2027Spring.dbo.prefill
+insert into Production.lr2027Spring.dbo.prefill(prefillid,prefill_act,prefillcell,prefillvalue,prefillformat)
+select prefillid,prefill_act,prefillcell,prefillvalue,prefillformat from prefill
+order by prefillid
+
+delete from Production.lr2027Spring.dbo.step
+insert into Production.lr2027Spring.dbo.step(stepid,step_act,stepname,stephint,stepsort)
+select stepid,step_act,stepname,stephint,stepsort from step
+order by stepid
+
+delete from Production.lr2027Spring.dbo.test
+insert into Production.lr2027Spring.dbo.test(testid,test_step,testcell,testtype,testvalue)
+select testid,test_step,testcell,testtype,testvalue from test
+order by testid
+

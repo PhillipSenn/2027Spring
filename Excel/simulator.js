@@ -3258,8 +3258,9 @@ function simReadJSON(text, fallback) {
 function simBuildLesson() {
 	lesson.start = simReadJSON(sim.root.getAttribute('data-start'), {})
 	lesson.steps = simReadJSON(sim.root.getAttribute('data-steps'), [])
-	if (!lesson.steps.length) {
-		simRestoreSheet(lesson.start)
+	// Check-mode activities restore the sheet and leave the task list to the page script.
+	if (sim.root.getAttribute('data-mode') === 'check' || !lesson.steps.length) {
+		simRestoreSheet(simReadJSON(sim.root.getAttribute('data-sheet'), lesson.start) || lesson.start)
 		return
 	}
 
@@ -4228,6 +4229,8 @@ function simResize() {
 }
 
 function simInit() {
+	var colCount = parseInt(sim.root && sim.root.getAttribute('data-cols'), 10)
+	if (colCount >= 1 && colCount <= SIM_COLS) SIM_COLS = colCount
 	simBuildHeader()
 	simBuildFormulaBar()
 	simBuildGrid()

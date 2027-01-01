@@ -49,7 +49,7 @@ function answersMatch(ansQuery, picked) {
 		for (row in ansQuery) {
 			if (toString(row.ansid) EQ pickedId) {
 				found = true
-				break
+				break;
 			}
 		}
 		if (!found) {
